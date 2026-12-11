@@ -177,10 +177,11 @@ async function loadAll(more){
       S.stages=(st&&st.stages)||[]; S.smart=(sl&&sl.smartlists)||[]; S.plans=(ap&&ap.actionPlans)||[];
       S.leads=[]; S.next=null;
     }
-    const pages=more?4:4;
-    for(let i=0;i<pages;i++){
-      const args={limit:50,sort:"-created",fields:FIELDS}; if(S.next) args.next=S.next;
-      const d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",args);
+    const target=S.leads.length+200; let lim=S.lim||25;
+    for(let i=0;i<40&&S.leads.length<target;i++){
+      const args={limit:lim,sort:"-created",fields:FIELDS}; if(S.next) args.next=S.next;
+      let d; try{ d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",args); }
+      catch(e){ if(/too large/i.test(errMsg(e))&&lim>5){ lim=Math.max(5,Math.floor(lim/2)); S.lim=lim; i--; continue; } throw e; }
       S.total=(d._metadata&&d._metadata.total)||S.total;
       S.leads=S.leads.concat((d.people||[]).map(prep));
       S.next=(d._metadata&&d._metadata.next)||null; renderBody();
