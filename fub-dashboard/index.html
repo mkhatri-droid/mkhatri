@@ -189,6 +189,7 @@ async function loadAll(more){
     S.loadedAt=new Date();
   }catch(e){ S.err=errMsg(e); }
   S.loading=false; renderHeader(); renderBody();
+  if(!S.err) autoSnapshot();
 }
 
 /* ---------- lead intelligence ---------- */
@@ -624,9 +625,51 @@ function gauge(l){
   const quad=health>=50&&intent>=50?["Strong","Accelerate: book the next step now."]:intent>=50?["Re-engage","Interested but going quiet: reach out with something specific to what they viewed."]:health>=50?["Unblock","Engaged but no buying signal yet: find out what is in the way."]:["Deprioritize","Low signal on both: nurture, don't chase. Revisit in 30 days."];
   return {health,intent,quad,q,parts:{rec,prog,depth,reach,qual,web,content,saved,talk,reply}};
 }
+/* ---------- weekly score history (db) ---------- */
+const H={db:null,state:"off",snaps:[],prior:null,cur:null,busy:false,msg:""};
+function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const n=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-n);const y=t.getUTCFullYear();const w=Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7);return y+"-W"+String(w).padStart(2,"0");}
+function pickPrior(){const cw=isoWeek(new Date());H.cur=H.snaps.find(x=>x.week===cw)||null;H.prior=H.snaps.find(x=>x.week!==cw&&Date.now()-new Date(x.t)>=5*864e5)||null;}
+async function loadHistory(){
+  if(!H.db) return; H.state="loading";
+  try{
+    const r=await H.db.collection("snapshots").orderBy("t","desc").limit(12).get();
+    H.snaps=r.docs.map(d=>d.data()); H.definitive=!r.metadata.fromCache; H.state="ready"; pickPrior();
+  }catch(e){ H.state="error"; H.msg=(e&&e.code)||"error"; }
+  renderBody();
+}
+function snapBody(){const s={};S.leads.forEach(l=>{const g=gauge(l);s[l.id]=[g.health,g.intent,l.score]});return {week:isoWeek(new Date()),t:new Date().toISOString(),n:S.leads.length,s};}
+async function saveSnapshot(force){
+  if(!H.db||H.busy||H.state!=="ready"||!S.leads.length) return false;
+  const cw=isoWeek(new Date()); if(H.cur&&!force) return false;
+  H.busy=true;
+  try{ const body=snapBody(); await H.db.doc("snapshots/"+cw).set(body); H.snaps=[body].concat(H.snaps.filter(x=>x.week!==cw)); pickPrior(); H.msg="Saved "+cw+" ("+body.n+" leads)"; H.busy=false; renderBody(); return true; }
+  catch(e){ H.msg="Couldn't save snapshot ("+((e&&e.code)||"error")+")"; H.busy=false; renderBody(); return false; }
+}
+async function autoSnapshot(){ if(H.state==="loading"){ for(let i=0;i<40&&H.state==="loading";i++) await new Promise(r=>setTimeout(r,250)); } if(H.definitive&&!H.cur) await saveSnapshot(false); }
+function trend(l){ if(!H.prior) return null; const p=H.prior.s&&H.prior.s[l.id]; if(!p) return null; const g=gauge(l); return {dh:g.health-p[0],di:g.intent-p[1],ds:l.score-p[2]}; }
+function arrow(d){ if(d==null) return ""; const c=d>=5?"var(--ok)":d<=-5?"var(--hot)":"var(--mute)"; return `<span style="color:${c};font-weight:600">${d>=5?"▲":d<=-5?"▼":"→"} ${d>0?"+":""}${d}</span>`; }
+function trendNote(){
+  if(!H.db) return "Weekly history isn't available in this view.";
+  if(H.state==="loading") return "Loading score history…";
+  if(H.state==="error") return "Couldn't read score history ("+esc(H.msg)+").";
+  if(H.prior) return "Trend compares with the snapshot from "+esc(H.prior.week)+".";
+  return H.snaps.length?"Trend appears once a snapshot at least 5 days old exists (this week's is saved: "+esc(H.snaps[0].week)+").":"No snapshots yet. The first is saved automatically after leads load; trends show from the second week on.";
+}
 function gaugeHTML(l){
-  const g=gauge(l);
-  return `<h3>Deal gauge</h3><div class="grid kpis"><div class="card kpi"><b>${g.health}</b><span>Health /100</span></div><div class="card kpi gold"><b>${g.intent}</b><span>Buyer intent /100</span></div></div><p><span class="pill ${g.quad[0]==="Strong"?"ok":g.quad[0]==="Deprioritize"?"cold":"warm"}">${g.quad[0]}</span> ${esc(g.quad[1])}</p><p>${g.q.map(x=>`<span class="chip ${x[1]?"gold":"red"}">${x[1]?"✓":"✗"} ${esc(x[0])}</span>`).join("")}</p><p class="sub">Estimated from FUB activity counts, not a verdict. Outbound or CoStar leads read low on intent by design; trust Health and Next move for those. Trend starts once a prior score is saved.</p>`;
+  const g=gauge(l), t=trend(l);
+  return `<h3>Deal gauge</h3><div class="grid kpis"><div class="card kpi"><b>${g.health}</b><span>Health /100 ${t?arrow(t.dh):""}</span></div><div class="card kpi gold"><b>${g.intent}</b><span>Buyer intent /100 ${t?arrow(t.di):""}</span></div></div><p><span class="pill ${g.quad[0]==="Strong"?"ok":g.quad[0]==="Deprioritize"?"cold":"warm"}">${g.quad[0]}</span> ${esc(g.quad[1])}</p><p>${g.q.map(x=>`<span class="chip ${x[1]?"gold":"red"}">${x[1]?"✓":"✗"} ${esc(x[0])}</span>`).join("")}</p><p class="sub">Estimated from FUB activity counts, not a verdict. Outbound or CoStar leads read low on intent by design; trust Health and Next move for those. ${t?"":(H.prior?"This lead wasn't in the prior snapshot. ":"")}${trendNote()}</p>`;
+}
+function vHistory(){
+  const rows=S.leads.map(l=>({l,t:trend(l)})).filter(r=>r.t);
+  let h=`<div class="note"><b>Weekly score history.</b> ${trendNote()} A snapshot stores only lead IDs and three scores (no names or contact details), once per week, and compares like with like. ${H.cur?"This week's snapshot: "+esc(H.cur.week)+", "+H.cur.n+" leads.":""} ${esc(H.msg)}</div>`;
+  if(H.db&&H.state==="ready"&&S.leads.length) h+=`<div class="filters"><button class="btn sec sm" id="snapNow" ${H.busy?"disabled":""}>${H.cur?"Refresh this week's snapshot":"Save this week's snapshot"}</button></div>`;
+  if(H.snaps.length>1){ const asc=H.snaps.slice().reverse(); h+=`<h3>Snapshots</h3><div class="wrap"><table><thead><tr><th>Week</th><th>Leads</th><th>Avg health</th><th>Avg intent</th></tr></thead><tbody>${asc.map(x=>{const v=Object.values(x.s||{});const av=i=>v.length?Math.round(v.reduce((a,b)=>a+b[i],0)/v.length):0;return `<tr><td><b>${esc(x.week)}</b></td><td>${x.n}</td><td>${av(0)}</td><td>${av(1)}</td></tr>`}).join("")}</tbody></table></div>`; }
+  if(rows.length){
+    const up=rows.slice().sort((a,b)=>b.t.dh-a.t.dh).filter(r=>r.t.dh>=5).slice(0,10), dn=rows.slice().sort((a,b)=>a.t.dh-b.t.dh).filter(r=>r.t.dh<=-5).slice(0,10);
+    const tb=(arr,title)=>`<h3 style="margin-top:14px">${title}</h3>`+(arr.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Health</th><th>Intent</th><th>Quadrant now</th></tr></thead><tbody>${arr.map(r=>`<tr class="row" data-id="${r.l.id}"><td><b>${esc(r.l.name)}</b></td><td>${gauge(r.l).health} ${arrow(r.t.dh)}</td><td>${gauge(r.l).intent} ${arrow(r.t.di)}</td><td>${esc(gauge(r.l).quad[0])}</td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">None moved 5+ points.</div>`);
+    h+=tb(up,"Rising: health up 5+ since the prior snapshot")+tb(dn,"Slipping: health down 5+, act first");
+  }
+  return h;
 }
 function reviewRows(){
   const act=S.leads.filter(l=>!l.dnc&&!/trash|closed|past client|archive/i.test(l.stage||""));
@@ -677,6 +720,7 @@ const HOUSE=`Context: Team Sapphire (Mahesh Khatri, Broker of Record; Rakhee Kha
 const COACH=[
  {id:"pipeline-review",name:"Pipeline review",repo:"TheCraigHewitt/sales-skills",live:true,does:"Finds zombie leads and risk flags in your loaded FUB leads and gives each a decide-this-week action."},
  {id:"weekly-report",name:"Weekly report",repo:"sidchaudhary/gtm-skills",live:true,does:"Compares the last 7 days with the 7 before, flags material changes, and drafts a readout."},
+ {id:"score-history",name:"Score history (weekly trend)",repo:"sidchaudhary/gtm-skills",live:true,does:"Saves a weekly snapshot of every lead's Health and Intent and shows who is rising or slipping."},
  {id:"opportunity-scoring",name:"Deal gauge (opportunity scoring)",repo:"sidchaudhary/gtm-skills",live:true,does:"Scores any lead on Health and Buyer Intent with a quadrant and next move. Open any lead to see it."},
  {id:"discovery-call",name:"Discovery call plan",repo:"TheCraigHewitt/sales-skills",ctx:"Anything you already know, who is on the call, how long you have",task:`Build a discovery call plan. Structure: Opening (2-3 min), Rapport (2-3), Situation questions (5-7), Pain discovery (8-12), Impact quantification (3-5), Vision and priority (3-5), Next steps (3-5). Diagnose, do not pitch; the agent talks under 30% of the time. Pain must reach a real consequence (money, time, risk), not a feature wish. Then give a PACT qualification table: Pain, Authority, Consequence, Timeline, each scored 1-3 (8+ qualified, under 6 probably not ready), with the red flag to listen for in each. End with how to handle two likely deflections and a no-show protocol (5 minutes late, 15 minutes late).`},
  {id:"call-preparation",name:"Call preparation",repo:"sidchaudhary/gtm-skills",ctx:"Goal of the call, anything recent that happened",task:`Write a one-page pre-call brief: who they are and what we actually know (separate known from assumed), the goal of this call and the one next step to ask for, three sharp questions, the two objections most likely to come up with a short ACRC reply for each, and one thing to personalize the opener with. If an input needed for a good brief is missing, list it as an assumption the agent can correct, not a blocker.`},
@@ -692,12 +736,13 @@ const COACH=[
 function leadFacts(l){const s=l.social||{};return `Name: ${l.name}\nType: ${TYPES[l.type].name}\nStage: ${l.stage||"?"}\nSource: ${l.source||"?"}\nTags: ${l.tags.join(", ")||"none"}\nBudget: ${l.price||"unknown"}\nWebsite visits: ${num(l.websiteVisits)}; properties viewed: ${num(l.propertiesViewed)}; saved: ${num(l.propertiesSaved)}\nCalls out: ${num(l.callsOutgoing)}; texts in: ${num(l.textsReceived)}; emails in: ${num(l.emailsReceived)}\nLast activity: ${ago(l.lastActivity)}; created: ${ago(l.created)}\nLast message: ${l.lastCommunication&&l.lastCommunication.content?String(l.lastCommunication.content).slice(0,300):"none"}\nFUB profile: title=${s.title||""}; company=${s.company||""}; location=${s.location||""}`;}
 function vCoach(){
   const sel=COACH.find(c=>c.id===S.coachSel)||COACH[0];
-  let h=`<div class="note"><b>Built on open-source sales skills.</b> These 13 skills come from two MIT-licensed collections: <a href="https://github.com/TheCraigHewitt/sales-skills" target="_blank" rel="noopener">TheCraigHewitt/sales-skills</a> and <a href="https://github.com/sidchaudhary/gtm-skills" target="_blank" rel="noopener">sidchaudhary/gtm-skills</a>. They were adapted here for Greater Toronto real estate, Team Sapphire's voice and Canadian consent rules (CASL, DNC). Three run on your live FUB leads; the rest are Claude coaching tools. Nothing is sent to anyone or written to FUB without your confirmation.</div>
+  let h=`<div class="note"><b>Built on open-source sales skills.</b> These 13 skills come from two MIT-licensed collections: <a href="https://github.com/TheCraigHewitt/sales-skills" target="_blank" rel="noopener">TheCraigHewitt/sales-skills</a> and <a href="https://github.com/sidchaudhary/gtm-skills" target="_blank" rel="noopener">sidchaudhary/gtm-skills</a>. They were adapted here for Greater Toronto real estate, Team Sapphire's voice and Canadian consent rules (CASL, DNC). Four run on your live FUB leads; the rest are Claude coaching tools. Nothing is sent to anyone or written to FUB without your confirmation.</div>
   <div class="pb-tabs">${COACH.map(c=>`<button data-coach="${c.id}" class="${c.id===sel.id?"on":""}">${esc(c.name)}${c.live?" ●":""}</button>`).join("")}</div>
   <div class="card"><h3>${esc(sel.name)}</h3><p class="sub">${esc(sel.live?sel.does:"Claude coaching tool.")} Source skill: <b>${esc(sel.id)}</b> in ${esc(sel.repo)}${sel.live?" · live data ●":""}.</p>`;
   if(sel.id==="pipeline-review") h+=S.leads.length?vPipeReview():`<div class="empty">Load FUB leads first.</div>`;
   else if(sel.id==="weekly-report") h+=S.leads.length?vWeekly():`<div class="empty">Load FUB leads first.</div>`;
-  else if(sel.id==="opportunity-scoring") h+=`<p>The gauge scores Health (progression, recency, two-way engagement, reachability, qualification) and Buyer Intent (site visits, listings viewed and saved, conversations, replies) from your FUB activity, then places the lead in one of four quadrants: Strong, Re-engage, Unblock, Deprioritize. Pick a lead to see it.</p>${S.leads.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Health</th><th>Intent</th><th>Quadrant</th></tr></thead><tbody>${S.leads.slice().sort((a,b)=>b.score-a.score).slice(0,25).map(l=>{const g=gauge(l);return `<tr class="row" data-id="${l.id}"><td><b>${esc(l.name)}</b></td><td>${g.health}</td><td>${g.intent}</td><td>${esc(g.quad[0])}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">Load FUB leads first.</div>`}`;
+  else if(sel.id==="score-history") h+=S.leads.length?vHistory():`<div class="empty">Load FUB leads first.</div>`;
+  else if(sel.id==="opportunity-scoring") h+=`<p>The gauge scores Health (progression, recency, two-way engagement, reachability, qualification) and Buyer Intent (site visits, listings viewed and saved, conversations, replies) from your FUB activity, then places the lead in one of four quadrants: Strong, Re-engage, Unblock, Deprioritize. Pick a lead to see it.</p>${S.leads.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Health</th><th>Intent</th><th>Quadrant</th></tr></thead><tbody>${S.leads.slice().sort((a,b)=>b.score-a.score).slice(0,25).map(l=>{const g=gauge(l),t=trend(l);return `<tr class="row" data-id="${l.id}"><td><b>${esc(l.name)}</b></td><td>${g.health} ${t?arrow(t.dh):""}</td><td>${g.intent} ${t?arrow(t.di):""}</td><td>${esc(g.quad[0])}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">Load FUB leads first.</div>`}`;
   else {
     const opts=S.leads.slice().sort((a,b)=>b.score-a.score).slice(0,80).map(l=>`<option value="${l.id}" ${S.coachLead==l.id?"selected":""}>${esc(l.name)} · ${l.score}</option>`).join("");
     h+=`<div class="filters"><label>Lead <select id="cLead"><option value="">— none —</option>${opts}</select></label></div><label class="sub">${esc(sel.ctx)}</label><textarea id="cText" placeholder="${esc(sel.ctx)}" style="min-height:110px">${esc(S.coachText||"")}</textarea><div class="filters"><button class="btn" id="cRun">Run: ${esc(sel.name)}</button>${sel.save?'<button class="btn sec" id="cSave" disabled>Save as FUB note</button>':""}</div><div id="cOut"></div>`;
@@ -710,6 +755,7 @@ function bindCoach(){
   const lead=()=>S.leads.find(l=>l.id==($("#cLead")&&$("#cLead").value));
   const cl=$("#cLead"); if(cl) cl.onchange=()=>{S.coachLead=cl.value};
   const ct=$("#cText"); if(ct) ct.oninput=()=>{S.coachText=ct.value};
+  const sn=$("#snapNow"); if(sn) sn.onclick=async()=>{ if(H.cur&&!await confirmBox("Replace this week's snapshot?","This overwrites the snapshot already saved for "+esc(H.cur.week)+" with the scores of the leads loaded now.","Replace")) return; await saveSnapshot(true); };
   const wk=$("#wkGo"); if(wk) wk.onclick=async()=>{ if(!S.sample){toast("Claude isn't available in this view");return} const w=weeklyData(); const pk=x=>({new_leads:x.n,reached_pct:x.reached,never_touched:x.untouched,replied:x.replied,hot:x.hot,calls:x.calls,avg_score:x.avg});
     $("#wkOut").innerHTML='<p>Writing…</p>'; try{ const r=await S.sample(`${HOUSE}\n\nWrite a weekly sales readout from these numbers for the inside-sales team. Format: Verdict (one short paragraph); Scorecard (table: metric, this week, prior week, change, read); What changed (3-5 material changes, each with its likely driver marked confirmed or hypothesis); What did not move; Next actions (up to 3, with owner and how it will be measured; fewer is fine if the week supports fewer). Do not invent causes.\nData is from the newest ${S.leads.length} leads in Follow Up Boss${w.partial?" and is INCOMPLETE for last week ("+w.oldest+" days of history)":""}.\nThis week: ${JSON.stringify(pk(w.a))}\nPrior week: ${JSON.stringify(pk(w.b))}\nTop sources: ${JSON.stringify(w.src)}`,{modelTier:"default"}); $("#wkOut").innerHTML=`<pre class="msg">${esc(r.text)}</pre><button class="btn sec sm" id="wkCp">Copy</button>`; $("#wkCp").onclick=()=>copy(r.text);}catch(e){$("#wkOut").innerHTML=`<div class="err">${esc(e&&e.code==="not_granted"?"Claude access wasn't allowed.":"Couldn't reach Claude.")}</div>`;} };
   const run=$("#cRun"); if(run) run.onclick=async()=>{
@@ -730,6 +776,8 @@ function bindCoach(){
   try{ S.mcp=await claude.use("mcp"); }catch(e){}
   try{ S.sample=await claude.use("sample"); }catch(e){}
   try{ S.dl=await claude.use("downloads"); }catch(e){}
+  try{ H.db=await claude.use("db"); }catch(e){}
+  if(H.db) loadHistory(); else renderBody();
   if(S.mcp) loadAll(); else { S.err="Connector access isn't available in this view. Open the artifact in claude.ai and allow Composio."; renderBody(); }
 })();
 </script>
