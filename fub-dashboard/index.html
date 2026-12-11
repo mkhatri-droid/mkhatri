@@ -451,6 +451,17 @@ function openLead(id){
   $("#wTagBtn").onclick=async()=>{ const t=$("#wTag").value.trim(); if(!t) return; if(!await confirmBox("Add tag?",`Add tag <b>${esc(t)}</b> to ${esc(l.name)}. Existing tags are kept.`,"Add tag")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,tags:[t],mergeTags:true}); l.tags=l.tags.concat(t); Object.assign(l,prep(l)); toast("Tag added"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
 }
 function closeDrawer(){ $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); }
+const NOTEH={};
+function hashText(t){ let h=5381; const x=String(t).replace(/\s+/g," ").trim(); for(let i=0;i<x.length;i++) h=((h<<5)+h+x.charCodeAt(i))|0; return String(h)+":"+x.length; }
+async function saveNoteOnce(id,subject,text){
+  const h=hashText(text); let seen=NOTEH[id];
+  if(!seen){ seen=NOTEH[id]=[]; if(H.db){ try{ const d=await H.db.doc("notes/"+id).get(); if(d.exists) seen.push(...(d.data().h||[])); }catch(e){} } }
+  if(seen.includes(h)) return false;
+  await fub("FOLLOW_UP_BOSS_CREATE_NOTE",{personId:id,subject,body:String(text).slice(0,9000)});
+  seen.push(h);
+  if(H.db){ try{ await H.db.doc("notes/"+id).set({h:seen.slice(-10)}); }catch(e){} }
+  return true;
+}
 async function askClaude(l){
   const out=$("#askOut"); if(!S.sample){ out.innerHTML='<div class="err">Claude isn\'t available in this view.</div>'; return; }
   out.innerHTML='<p><span class="spin" style="border-color:#0B254533;border-top-color:#0B2545"></span> Thinking…</p>';
@@ -458,7 +469,7 @@ async function askClaude(l){
   const facts=`Name: ${l.name}\nType: ${TYPES[l.type].name}\nSource: ${l.source}\nTags: ${l.tags.join(", ")||"none"}\nBudget: ${l.price||"unknown"}\nWebsite visits: ${num(l.websiteVisits)}, properties viewed: ${num(l.propertiesViewed)}, saved: ${num(l.propertiesSaved)}\nCalls out: ${num(l.callsOutgoing)}, texts in: ${num(l.textsReceived)}\nLast message: ${l.lastCommunication&&l.lastCommunication.content?String(l.lastCommunication.content).slice(0,300):"none"}\nFUB profile: title=${s.title||""}; company=${s.company||""}; location=${s.location||""}; bio=${String(s.bio||"").slice(0,300)}`;
   const prompt=`You are an inside-sales coach for Team Sapphire, a Greater Toronto Area real estate team (Mahesh Khatri, Broker of Record; Rakhee Khatri, Sales Representative; Sapphire Real Estate Inc., Brokerage). Brand voice: warm, people-before-properties, plain, never pushy. Using ONLY the facts below, write: (1) PROFILE: 2 sentences on who this lead likely is and what they likely want, flagging anything you are guessing. (2) OPENER: a 20-second phone opener. (3) TEXT: a first text under 280 characters. (4) ASK: 3 discovery questions. (5) RISK: one thing to verify (consent, wrong number, already working with another agent). Do not invent facts, stats or credentials. Do not claim to have looked anything up online.\n\nFACTS:\n${facts}`;
   try{ const r=await S.sample(prompt,{modelTier:"quick"}); out.innerHTML=`<pre class="msg">${esc(r.text).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>")}</pre><button class="btn sec sm" id="cpAsk">Copy</button> <span class="sub" id="askSave">Saving to FUB…</span>`; $("#cpAsk").onclick=()=>copy(r.text);
-    try{ await fub("FOLLOW_UP_BOSS_CREATE_NOTE",{personId:l.id,subject:"Call prep (Lead Command Center) · "+new Date().toISOString().slice(0,10),body:r.text.slice(0,9000)}); const e=$("#askSave"); if(e) e.textContent="✓ Saved as a note in FUB (record only, nothing sent to the lead)."; }
+    try{ const e=$("#askSave"); const sv=await saveNoteOnce(l.id,"Call prep (Lead Command Center) · "+new Date().toISOString().slice(0,10),r.text); if(e) e.textContent=sv?"✓ Saved as a note in FUB (record only, nothing sent to the lead).":"Already saved in FUB: this text matches a note saved earlier, so no new note was added."; }
     catch(e2){ const e=$("#askSave"); if(e) e.innerHTML='<span style="color:var(--hot)">Couldn\'t save to FUB: '+esc(errMsg(e2))+'</span>'; } }
   catch(e){ out.innerHTML=`<div class="err">${e&&e.code==="not_granted"?"Claude access wasn't allowed for this page.":"Couldn't reach Claude. "+esc(e&&e.message||"")}</div>`; }
 }
