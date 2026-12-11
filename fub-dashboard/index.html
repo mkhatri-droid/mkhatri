@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team Sapphire · Lead Command Center (Follow Up Boss)</title>
+<meta name="claude:search" content="A live Follow Up Boss lead command center for a real estate inside sales team. It pulls real leads, scores and ranks hot leads, shows a speed-to-lead call queue, helps enrich leads with online presence, imports and cleans lead lists, and holds playbooks (pipeline, cadences, drips, scripts, objections, tags, nurture, appointments, sources) for residential buyers, sellers, investors, office rentals and office-for-sale leads. Navy and gold Team Sapphire styling. Also known as a CRM dashboard or sales playbook.">
+<style>
+:root{--navy:#0B2545;--navy2:#13315c;--gold:#B8892E;--goldl:#e9d6a8;--cream:#F9F8F6;--ink:#1A1A1A;--mute:#6b6f76;--line:#e4dfd3;--card:#fff;--hot:#c0392b;--warm:#d98a1f;--cold:#4a6d8c;--ok:#2e7d4f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--cream);color:var(--ink);font:14px/1.45 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+h1,h2,h3,.serif{font-family:Georgia,"Cormorant Garamond",serif;color:var(--navy);margin:0}
+button{font:inherit;cursor:pointer}
+a{color:var(--navy2)}
+.hdr{background:var(--navy);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:3px solid var(--gold)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{width:34px;height:34px}
+.logo b{font:700 19px Georgia,serif;letter-spacing:.3px}
+.logo small{display:block;font:10px/1.2 Helvetica,Arial,sans-serif;letter-spacing:1.6px;color:var(--goldl);text-transform:uppercase}
+.hdr .sp{flex:1}
+.hdr .meta{font-size:12px;color:#c9d3e3;text-align:right}
+.btn{background:var(--gold);color:#fff;border:0;padding:8px 14px;border-radius:6px;font-weight:600}
+.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:transparent;color:var(--navy);border:1px solid var(--navy)}
+.btn.ghost{background:#ffffff18;color:#fff;border:1px solid #ffffff44}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.tabs{display:flex;gap:2px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line);padding:0 12px;position:sticky;top:0;z-index:5}
+.tabs button{background:none;border:0;padding:12px 14px;color:var(--mute);font-weight:600;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--navy);border-bottom-color:var(--gold)}
+main{padding:18px 20px;max-width:1280px;margin:0 auto}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+.kpi b{display:block;font:700 28px Georgia,serif;color:var(--navy)}
+.kpi span{color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+.kpi.gold b{color:var(--gold)}.kpi.hot b{color:var(--hot)}
+.two{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+h2{font-size:20px;margin:22px 0 10px}h3{font-size:16px;margin:0 0 8px}
+.sub{color:var(--mute);font-size:12.5px;margin:-4px 0 10px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th{background:var(--navy);color:#fff;text-align:left;font:600 11px Helvetica,Arial,sans-serif;letter-spacing:.8px;text-transform:uppercase;padding:8px 10px;white-space:nowrap}
+td{padding:8px 10px;border-top:1px solid var(--line);vertical-align:top}
+tr.row{cursor:pointer}tr.row:hover td{background:#faf5e8}
+.wrap{overflow-x:auto}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:700;color:#fff;background:var(--cold);white-space:nowrap}
+.pill.hot{background:var(--hot)}.pill.warm{background:var(--warm)}.pill.cold{background:var(--cold)}.pill.ok{background:var(--ok)}
+.chip{display:inline-block;border:1px solid var(--line);background:#fff;border-radius:6px;padding:1px 7px;font-size:11.5px;margin:1px 2px 1px 0;color:#333}
+.chip.gold{border-color:var(--gold);color:#7a5a17;background:#fbf4e0}
+.chip.red{border-color:#e6b3ad;color:#8a2a20;background:#fdeeec}
+.bar{height:9px;background:#eee;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--gold)}
+.brow{display:grid;grid-template-columns:150px 1fr 60px;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.brow span:last-child{text-align:right;color:var(--mute)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px;align-items:center}
+select,input[type=text],input[type=search],textarea{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:0}
+textarea{width:100%;min-height:130px;font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.note{background:#fbf4e0;border-left:4px solid var(--gold);padding:9px 12px;border-radius:4px;font-size:13px;margin:10px 0}
+.err{background:#fdeeec;border-left:4px solid var(--hot);padding:9px 12px;border-radius:4px;margin:10px 0}
+.empty{color:var(--mute);padding:18px;text-align:center}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(520px,100%);background:#fff;border-left:3px solid var(--gold);box-shadow:-8px 0 30px #0003;z-index:20;overflow-y:auto;padding:18px;transform:translateX(105%);transition:transform .2s}
+.drawer.open{transform:none}
+.scrim{position:fixed;inset:0;background:#0006;z-index:19;display:none}.scrim.open{display:block}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:13px;margin:8px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;word-break:break-word}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+pre.msg{white-space:pre-wrap;background:#faf9f5;border:1px solid var(--line);border-radius:6px;padding:9px;margin:6px 0;font:12.5px/1.45 -apple-system,Segoe UI,Arial,sans-serif}
+.pb-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+.pb-tabs button{border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:999px;padding:6px 13px;font-weight:600}
+.pb-tabs button.on{background:var(--navy);color:#fff}
+details{background:#fff;border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:0}
+summary{padding:11px 14px;font:700 15px Georgia,serif;color:var(--navy);cursor:pointer}
+details>div{padding:0 14px 14px}
+.step{display:grid;grid-template-columns:96px 1fr;gap:10px;padding:7px 0;border-top:1px dashed var(--line)}
+.step b{color:var(--gold);font-size:12.5px}
+.flow{display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.flow span{background:var(--navy);color:#fff;border-radius:6px;padding:4px 9px;font-size:12px}
+.flow em{color:var(--gold);font-style:normal}
+.modal{position:fixed;inset:0;background:#0008;z-index:40;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}.modal>div{background:#fff;border-radius:12px;max-width:480px;width:100%;padding:20px;border-top:4px solid var(--gold)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:8px;z-index:50;display:none;max-width:90%}
+.foot{margin:30px 0 10px;padding:14px;border-top:2px solid var(--gold);color:var(--mute);font-size:12px;text-align:center}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid #fff6;border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:600px){main{padding:12px}.brow{grid-template-columns:100px 1fr 44px}.step{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 4 18h5v16h22V18h5z" fill="none" stroke="#B8892E" stroke-width="2.4" stroke-linejoin="round"/><circle cx="20" cy="21" r="4" fill="#B8892E"/><path d="M20 25v8" stroke="#B8892E" stroke-width="2.4"/></svg>
+    <div><b>Team Sapphire</b><small>Lead Command Center</small></div>
+  </div>
+  <div class="sp"></div>
+  <div class="meta" id="meta">Not loaded yet</div>
+  <button class="btn" id="refresh">Load FUB leads</button>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<main id="main"></main>
+<div class="foot">Team Sapphire · Sapphire Real Estate Inc., Brokerage · 416 464 6568 · www.teamsapphire.ca<br>Not intended to solicit clients currently under contract with another brokerage. Respect CASL consent and Do Not Call lists before every call, text or email.</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="modal" id="modal"><div id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------- constants ---------- */
+const SERVER = "Composio";
+const TOOL = "COMPOSIO_MULTI_EXECUTE_TOOL";
+const CALENDLY = "https://calendly.com/sapphire/discovery-call-on-phone-zoom-or-in-person-clone";
+const FIELDS = "id,name,stage,source,tags,created,lastActivity,contacted,assignedTo,phones,emails,price,websiteVisits,propertiesViewed,propertiesSaved,callsOutgoing,callsIncoming,textsReceived,textsSent,emailsReceived,emailsSent,nextTask,socialData,lastCommunication";
+const TYPES = {
+  buyer:{name:"Residential Buyers",short:"Buyer"},
+  seller:{name:"Residential Sellers",short:"Seller"},
+  investor:{name:"Investors",short:"Investor"},
+  rent:{name:"Office Rentals",short:"Office Rent"},
+  osale:{name:"Office For Sale",short:"Office Sale"},
+  other:{name:"Unsorted",short:"Unsorted"}
+};
+const S = {leads:[], total:0, next:null, stages:[], smart:[], plans:[], loading:false, loadedAt:null, err:null, tab:"today", f:{type:"all",heat:"all",q:"",stage:"all",source:"all"}, pb:"buyer", imp:{rows:[],hdr:[],fn:""}, sel:new Set(), mcp:null, sample:null, dl:null};
+
+/* ---------- helpers ---------- */
+const $ = s=>document.querySelector(s);
+const esc = v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = v=>Number(v)||0;
+function ago(iso){ if(!iso) return "—"; const m=(Date.now()-new Date(iso).getTime())/60000; if(isNaN(m)) return "—"; const a=Math.abs(m); let t; if(a<1) t="now"; else if(a<60) t=Math.round(a)+"m"; else if(a<1440) t=Math.round(a/60)+"h"; else t=Math.round(a/1440)+"d"; return m<0? "in "+t : (t==="now"?t:t+" ago"); }
+function ageMin(iso){ return iso? (Date.now()-new Date(iso).getTime())/60000 : 1e9; }
+function toast(t){ const e=$("#toast"); e.textContent=t; e.style.display="block"; clearTimeout(toast.t); toast.t=setTimeout(()=>e.style.display="none",3800); }
+function fmt$(n){ return n? "$"+Math.round(n).toLocaleString("en-CA"):"—"; }
+function titleCase(s){ return String(s||"").toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase()); }
+function normPhone(p){ let d=String(p||"").replace(/\D/g,""); if(d.length===11&&d[0]==="1") d=d.slice(1); return d.length===10?d:""; }
+function fmtPhone(d){ return d.length===10? `(${d.slice(0,3)}) ${d.slice(3,6)}-${d.slice(6)}`:d; }
+const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+function copy(text){ try{ navigator.clipboard.writeText(text).then(()=>toast("Copied"),()=>toast("Copy blocked — select the text and copy manually")); }catch(e){ toast("Copy blocked — select the text and copy manually"); } }
+function confirmBox(title, body, label){ return new Promise(res=>{ const m=$("#modal"); $("#modalBody").innerHTML=`<h3>${esc(title)}</h3><div style="margin:10px 0 16px">${body}</div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn sec" id="mNo">Cancel</button><button class="btn" id="mYes">${esc(label||"Confirm")}</button></div>`; m.classList.add("open"); const done=v=>{m.classList.remove("open");res(v)}; $("#mNo").onclick=()=>done(false); $("#mYes").onclick=()=>done(true); }); }
+
+/* ---------- Composio / FUB layer ---------- */
+function findResp(p){
+  let o=p; if(typeof o==="string"){ try{o=JSON.parse(o)}catch(e){return {error:"Unreadable response"}} }
+  const data=o&&o.data?o.data:o; const results=(data&&data.results)||(o&&o.results);
+  if(!results||!results[0]) return {error:"Empty response from Composio"};
+  const r=results[0].response||results[0];
+  if(r.successful===false) return {error:r.error||"Follow Up Boss reported an error"};
+  if(r.data) return {data:r.data};
+  if(r.data_preview) return {error:"Response was too large to return in full — reduce the batch size."};
+  return {error:"No data in response"};
+}
+async function fub(slug,args){
+  if(!S.mcp) throw new Error("Connector access isn't available in this view. Open the artifact in claude.ai and allow Composio.");
+  const res=await S.mcp.callTool(SERVER,TOOL,{tools:[{tool_slug:slug,arguments:args}],sync_response_to_workbench:false,thought:"Team Sapphire lead dashboard"},{cache:false});
+  const r=findResp(res.payload!==undefined?res.payload:res.content&&res.content[0]&&res.content[0].text);
+  if(r.error) throw new Error(r.error); return r.data;
+}
+async function fubBatch(calls){ // [{slug,args}] up to 10, independent
+  const res=await S.mcp.callTool(SERVER,TOOL,{tools:calls.map(c=>({tool_slug:c.slug,arguments:c.args})),sync_response_to_workbench:false,thought:"Team Sapphire lead dashboard batch"},{cache:false});
+  let o=res.payload; if(typeof o==="string"){try{o=JSON.parse(o)}catch(e){}}
+  const data=o&&o.data?o.data:o; const results=(data&&data.results)||[];
+  return calls.map((c,i)=>{ const r=results[i]&&(results[i].response||results[i]); return r&&r.successful!==false?{ok:true,data:r.data}:{ok:false,error:(r&&r.error)||"failed"}; });
+}
+function errMsg(e){
+  const c=e&&e.code; const m=e&&e.message||String(e);
+  if(c==="server_not_connected"||c==="needs_reauth") return "Composio isn't connected or needs to be re-authorized in claude.ai Settings → Connectors.";
+  if(c==="approval_required"||c==="not_in_manifest") return "Composio access hasn't been allowed for this page yet. Click the button again and choose Allow.";
+  if(c==="response_too_large") return "FUB returned more data than the page can take at once — try again; the batch size will shrink.";
+  return m;
+}
+
+/* ---------- loading ---------- */
+async function loadAll(more){
+  if(S.loading) return; S.loading=true; S.err=null; renderHeader();
+  try{
+    if(!more){
+      const [st,sl,ap]=await Promise.all([
+        fub("FOLLOW_UP_BOSS_LIST_STAGES",{limit:50}).catch(()=>null),
+        fub("FOLLOW_UP_BOSS_LIST_SMART_LISTS",{all:true,limit:100}).catch(()=>null),
+        fub("FOLLOW_UP_BOSS_LIST_ACTION_PLANS",{limit:100,status:"Active"}).catch(()=>null)]);
+      S.stages=(st&&st.stages)||[]; S.smart=(sl&&sl.smartlists)||[]; S.plans=(ap&&ap.actionPlans)||[];
+      S.leads=[]; S.next=null;
+    }
+    const pages=more?4:4;
+    for(let i=0;i<pages;i++){
+      const args={limit:50,sort:"-created",fields:FIELDS}; if(S.next) args.next=S.next;
+      const d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",args);
+      S.total=(d._metadata&&d._metadata.total)||S.total;
+      S.leads=S.leads.concat((d.people||[]).map(prep));
+      S.next=(d._metadata&&d._metadata.next)||null; renderBody();
+      if(!S.next) break;
+    }
+    S.loadedAt=new Date();
+  }catch(e){ S.err=errMsg(e); }
+  S.loading=false; renderHeader(); renderBody();
+}
+
+/* ---------- lead intelligence ---------- */
+function classify(l){
+  const t=(l.tags||[]).join(" | ").toLowerCase()+" | "+String(l.source||"").toLowerCase();
+  if(/office for sale/.test(t)) return "osale";
+  if(/office for rent|office rental|office lease|for lease/.test(t)) return "rent";
+  if(/seller|listing|home value|move.?up|downsiz|sell my|cma/.test(t)) return "seller";
+  if(/investor|investment|costar|multi.?res|commercial|refinanc|mortgage due|cap rate/.test(t)) return "investor";
+  if(/buyer|condo|freehold|homes for you|detached|town|first.?time|agent locator|pre.?con|rent to own/.test(t)||num(l.price)>0) return "buyer";
+  return "other";
+}
+const NEG=/do not call|stop all contact|wrong (phone )?number|unsubscribe|dnc|not interested|do not contact/;
+function prep(l){
+  l.tags=Array.isArray(l.tags)?l.tags:[];
+  l.type=classify(l);
+  l.phone=(l.phones&&l.phones[0]&&l.phones[0].normalized)||normPhone(l.phones&&l.phones[0]&&l.phones[0].value)||"";
+  l.phoneBad=!!(l.phones&&l.phones[0]&&l.phones[0].status==="Invalid");
+  l.email=(l.emails&&l.emails[0]&&l.emails[0].value)||"";
+  l.emailBad=!!(l.emails&&l.emails[0]&&l.emails[0].status==="Invalid");
+  const sd=l.socialData; l.social=(sd&&!Array.isArray(sd))?sd:null;
+  const sc=scoreLead(l); l.score=sc.score; l.reasons=sc.reasons; l.heat=l.score>=60?"hot":l.score>=35?"warm":"cold";
+  l.dnc=NEG.test(l.tags.join("|").toLowerCase());
+  return l;
+}
+function scoreLead(l){
+  let s=0; const r=[]; const add=(n,t)=>{s+=n;r.push((n>0?"+":"")+n+" "+t)};
+  const tags=l.tags.join("|").toLowerCase(); const aAct=ageMin(l.lastActivity)/60, aNew=ageMin(l.created)/60;
+  if(/\bhot\b/.test(tags)) add(25,"Tagged hot"); else if(/\bwarm\b/.test(tags)) add(12,"Tagged warm");
+  if(/spoken|appointment|meeting|showing/.test(tags)) add(10,"Spoken / appointment tag");
+  if(num(l.textsReceived)>0) add(num(l.textsReceived)>3?20:15,"Replied by text");
+  if(num(l.emailsReceived)>0) add(10,"Replied by email");
+  if(num(l.callsIncoming)>0) add(12,"Called in");
+  if(num(l.websiteVisits)>3) add(12,"Repeat website visits"); else if(num(l.websiteVisits)>0) add(7,"Visited website");
+  if(num(l.propertiesViewed)>=3) add(10,"Viewed 3+ properties");
+  if(num(l.propertiesSaved)>0) add(10,"Saved properties");
+  if(aAct<24) add(12,"Active in last 24h"); else if(aAct<72) add(6,"Active in last 3 days");
+  if(!num(l.contacted)&&!num(l.callsOutgoing)&&aNew<24) add(15,"New + untouched (speed-to-lead window)");
+  if(num(l.price)>0) add(6,"Price / budget on file");
+  if(l.phone&&!l.phoneBad) add(4,"Valid phone");
+  if(l.nextTask&&new Date(l.nextTask)<new Date()) add(8,"Task overdue");
+  const lc=l.lastCommunication; if(lc&&/incoming|received|inbound/i.test(lc.direction||"")&&ageMin(lc.date)<4320) add(10,"Unanswered inbound message");
+  if(NEG.test(tags)) add(-45,"DNC / wrong number / unsubscribed");
+  if(/trash|closed|past client|archive/i.test(l.stage||"")) add(-30,"Stage: "+l.stage);
+  if(l.phoneBad&&(l.emailBad||!l.email)) add(-15,"No valid contact method");
+  if(aNew>24*30&&aAct>24*21) add(-10,"Quiet 3+ weeks");
+  s=Math.max(0,Math.min(100,s)); return {score:s,reasons:r};
+}
+function nextAction(l){
+  if(l.dnc) return "Do not contact — verify consent / fix tags.";
+  const lc=l.lastCommunication; const inbound=lc&&/incoming|received|inbound/i.test(lc.direction||"");
+  if(inbound&&ageMin(lc.date)<4320) return "Reply to their last message now ("+ago(lc.date)+").";
+  const never=!num(l.contacted)&&!num(l.callsOutgoing);
+  if(never&&ageMin(l.created)<60) return "Speed-to-lead: call now, text if no answer, then email.";
+  if(never) return "Never reached — call, then text; attempt #"+(num(l.callsOutgoing)+1)+".";
+  if(!num(l.contacted)&&num(l.callsOutgoing)>=4) return "4+ attempts, no connection — send a break-up text and move to nurture.";
+  if(!num(l.contacted)) return "Attempt "+(num(l.callsOutgoing)+1)+": call, then text with a question.";
+  if(l.nextTask&&new Date(l.nextTask)<new Date()) return "Overdue task — complete it and log the outcome.";
+  if(num(l.propertiesViewed)>=3) return "Hot on listings — offer a private showing / call.";
+  return "Keep the cadence: next touch within 3 days.";
+}
+
+/* ---------- header / tabs ---------- */
+const TABS=[["today","Today"],["leads","Leads"],["pipeline","Pipeline & Sources"],["enrich","Enrich"],["clean","Import & Clean"],["playbooks","Playbooks"],["setup","FUB Setup"]];
+function renderTabs(){ $("#tabs").innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${S.tab===k?"on":""}">${n}</button>`).join(""); $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.t)); }
+function go(t){ S.tab=t; try{ location.hash=t }catch(e){} renderTabs(); renderBody(); window.scrollTo(0,0); }
+function renderHeader(){
+  const b=$("#refresh"); b.disabled=S.loading; b.innerHTML=S.loading?'<span class="spin"></span> Loading…':(S.leads.length?"Refresh":"Load FUB leads");
+  $("#meta").innerHTML=S.leads.length?`${S.leads.length.toLocaleString()} of ${S.total.toLocaleString()} leads loaded (newest first)${S.loadedAt?" · "+S.loadedAt.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}):""}`:"Not loaded yet";
+}
+function renderBody(){
+  const m=$("#main"); const sy=window.scrollY;
+  const fn={today:vToday,leads:vLeads,pipeline:vPipeline,enrich:vEnrich,clean:vClean,playbooks:vPlaybooks,setup:vSetup}[S.tab]||vToday;
+  const needsData=!["playbooks","setup"].includes(S.tab)||S.tab==="setup";
+  let html=""; if(S.err) html+=`<div class="err"><b>Couldn't reach Follow Up Boss.</b> ${esc(S.err)}</div>`;
+  if(!S.leads.length&&!["playbooks","clean"].includes(S.tab)){ html+=`<div class="card empty"><h3>Connect to your Follow Up Boss</h3><p>This page reads your real leads through Composio. Nothing is stored here.</p><button class="btn" id="startLoad" ${S.loading?"disabled":""}>${S.loading?"Loading…":"Load FUB leads"}</button></div>`; m.innerHTML=html; const b=$("#startLoad"); if(b) b.onclick=()=>loadAll(); return; }
+  m.innerHTML=html+fn(); bind(); window.scrollTo(0,sy);
+}
+
+/* ---------- views ---------- */
+function chipTags(l,n){ return l.tags.slice(0,n||3).map(t=>`<span class="chip ${/hot/i.test(t)?"gold":NEG.test(t.toLowerCase())?"red":""}">${esc(t)}</span>`).join("")+(l.tags.length>(n||3)?`<span class="chip">+${l.tags.length-(n||3)}</span>`:""); }
+function leadRows(list,opts){
+  opts=opts||{}; if(!list.length) return `<div class="card empty">Nothing here.</div>`;
+  return `<div class="wrap"><table><thead><tr><th>Score</th><th>Lead</th><th>Type</th><th>Stage</th><th>Source</th><th>Tags</th><th>Created</th><th>Last activity</th>${opts.action?"<th>Next move</th>":""}</tr></thead><tbody>`+
+  list.map(l=>`<tr class="row" data-id="${l.id}"><td><span class="pill ${l.heat}">${l.score}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.stage||"—")}</td><td>${esc(l.source||"—")}</td><td>${chipTags(l)}</td><td>${ago(l.created)}</td><td>${ago(l.lastActivity)}</td>${opts.action?`<td style="min-width:200px">${esc(nextAction(l))}</td>`:""}</tr>`).join("")+`</tbody></table></div>`;
+}
+function vToday(){
+  const L=S.leads, hot=L.filter(l=>l.heat==="hot"&&!l.dnc);
+  const fresh=L.filter(l=>!num(l.contacted)&&!num(l.callsOutgoing)&&!l.dnc&&ageMin(l.created)<60*24*7).sort((a,b)=>new Date(b.created)-new Date(a.created));
+  const reply=L.filter(l=>{const c=l.lastCommunication;return c&&/incoming|received|inbound/i.test(c.direction||"")&&ageMin(c.date)<4320&&!l.dnc});
+  const overdue=L.filter(l=>l.nextTask&&new Date(l.nextTask)<new Date()&&!l.dnc);
+  const dueToday=L.filter(l=>{if(!l.nextTask)return false;const d=new Date(l.nextTask),n=new Date();return d>=n&&d.toDateString()===n.toDateString()&&!l.dnc});
+  const stale=L.filter(l=>!num(l.contacted)&&num(l.callsOutgoing)>=4&&!l.dnc);
+  const k=(v,t,c)=>`<div class="card kpi ${c||""}"><b>${v}</b><span>${t}</span></div>`;
+  let h=`<div class="grid kpis">${k(hot.length,"Hot leads","hot")}${k(fresh.length,"Never contacted (7d)","gold")}${k(reply.length,"Replies waiting","gold")}${k(overdue.length,"Overdue tasks","")}${k(dueToday.length,"Due today","")}${k(stale.length,"4+ attempts, no contact","")}</div>`;
+  h+=`<h2>1 · Speed-to-lead queue</h2><p class="sub">New leads nobody has touched, freshest first. Target: first call inside 5 minutes, text inside 10.</p>`;
+  h+=fresh.length?`<div class="wrap"><table><thead><tr><th>Age</th><th>Lead</th><th>Type</th><th>Source</th><th>Do this</th><th></th></tr></thead><tbody>`+fresh.slice(0,15).map(l=>{const m=ageMin(l.created);const c=m<5?"hot":m<60?"warm":m<1440?"ok":"cold";return `<tr class="row" data-id="${l.id}"><td><span class="pill ${c}">${ago(l.created).replace(" ago","")}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td>${esc(nextAction(l))}</td><td>${l.phone?`<a class="btn sm" href="tel:+1${l.phone}" onclick="event.stopPropagation()">Call</a>`:""}</td></tr>`}).join("")+`</tbody></table></div>`:`<div class="card empty">Queue is clear — no untouched leads in the last 7 days.</div>`;
+  h+=`<h2>2 · Work these now (hot, ranked)</h2><p class="sub">Score blends replies, site activity, listing views, recency, tags and speed. Click a row to see why.</p>`+leadRows(hot.sort((a,b)=>b.score-a.score).slice(0,12),{action:true});
+  if(reply.length) h+=`<h2>3 · Replies waiting</h2>`+leadRows(reply.slice(0,10),{action:true});
+  if(overdue.length) h+=`<h2>4 · Overdue follow-ups</h2>`+leadRows(overdue.sort((a,b)=>new Date(a.nextTask)-new Date(b.nextTask)).slice(0,10),{action:true});
+  return h;
+}
+function filtered(){
+  const f=S.f,q=f.q.trim().toLowerCase();
+  return S.leads.filter(l=>(f.type==="all"||l.type===f.type)&&(f.heat==="all"||l.heat===f.heat)&&(f.stage==="all"||l.stage===f.stage)&&(f.source==="all"||l.source===f.source)&&(!q||(l.name+" "+l.email+" "+l.phone+" "+l.tags.join(" ")).toLowerCase().includes(q)));
+}
+function opts(vals,cur){ return vals.map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join(""); }
+function vLeads(){
+  const stages=[...new Set(S.leads.map(l=>l.stage).filter(Boolean))].sort(), sources=[...new Set(S.leads.map(l=>l.source).filter(Boolean))].sort();
+  const list=filtered().sort((a,b)=>b.score-a.score);
+  return `<div class="filters"><input type="search" id="fq" placeholder="Search name, phone, email, tag" value="${esc(S.f.q)}" style="min-width:220px">
+  <select id="ftype"><option value="all">All lead types</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${S.f.type===k?"selected":""}>${v.name}</option>`).join("")}</select>
+  <select id="fheat"><option value="all">All heat</option>${["hot","warm","cold"].map(h=>`<option ${S.f.heat===h?"selected":""}>${h}</option>`).join("")}</select>
+  <select id="fstage"><option value="all">All stages</option>${opts(stages,S.f.stage)}</select>
+  <select id="fsource"><option value="all">All sources</option>${opts(sources,S.f.source)}</select>
+  <span style="color:var(--mute)">${list.length} shown · sorted by score</span>
+  ${S.next?`<button class="btn sec sm" id="more">Load 200 more</button>`:""}</div>`+leadRows(list.slice(0,300),{action:true});
+}
+function vPipeline(){
+  const L=S.leads;
+  const by=(fn)=>{const m={};L.forEach(l=>{const k=fn(l)||"—";(m[k]=m[k]||[]).push(l)});return Object.entries(m).sort((a,b)=>b[1].length-a[1].length)};
+  const bars=(rows,total,label)=>rows.slice(0,12).map(([k,v])=>`<div class="brow"><span>${esc(k)}</span><div class="bar"><i style="width:${Math.max(2,v.length/total*100)}%"></i></div><span>${v.length}</span></div>`).join("");
+  const stageTot=Math.max(1,...S.stages.map(s=>num(s.peopleCount)));
+  let h=`<h2>Pipeline (your full FUB database)</h2><p class="sub">Stage counts come straight from Follow Up Boss — all ${S.total.toLocaleString()} people, not just the loaded sample.</p><div class="card">`+
+    (S.stages.length?[...S.stages].sort((a,b)=>num(a.orderWeight)-num(b.orderWeight)||num(b.peopleCount)-num(a.peopleCount)).map(s=>`<div class="brow"><span>${esc(s.name)}</span><div class="bar"><i style="width:${Math.max(1,num(s.peopleCount)/stageTot*100)}%"></i></div><span>${num(s.peopleCount).toLocaleString()}</span></div>`).join(""):`<div class="empty">Stages didn't load.</div>`)+`</div>`;
+  h+=`<h2>Lead sources — newest ${L.length} leads</h2><p class="sub">Contact rate = share with a logged conversation or outbound call. Hot = score 60+.</p><div class="wrap"><table><thead><tr><th>Source</th><th>Leads</th><th>Contacted</th><th>Hot</th><th>Avg score</th><th>Untouched</th></tr></thead><tbody>`+
+   by(l=>l.source).map(([k,v])=>{const c=v.filter(l=>num(l.contacted)||num(l.callsOutgoing)).length,hh=v.filter(l=>l.heat==="hot").length,u=v.filter(l=>!num(l.contacted)&&!num(l.callsOutgoing)).length;return `<tr><td><b>${esc(k)}</b></td><td>${v.length}</td><td>${Math.round(c/v.length*100)}%</td><td>${hh}</td><td>${Math.round(v.reduce((a,l)=>a+l.score,0)/v.length)}</td><td>${u}</td></tr>`}).join("")+`</tbody></table></div>`;
+  h+=`<div class="grid two"><div><h2>By lead type</h2><div class="card">${bars(by(l=>TYPES[l.type].name),L.length)}</div></div><div><h2>Heat</h2><div class="card">${bars(by(l=>l.heat),L.length)}</div></div></div>`;
+  h+=`<h2>Top tags in loaded leads</h2><div class="card">`+(()=>{const m={};L.forEach(l=>l.tags.forEach(t=>m[t]=(m[t]||0)+1));return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,24).map(([t,n])=>`<span class="chip ${NEG.test(t.toLowerCase())?"red":""}">${esc(t)} · ${n}</span>`).join("")})()+`</div>`;
+  return h;
+}
+function socialLinks(l){
+  const nm=encodeURIComponent(l.name), loc=encodeURIComponent("Toronto"), em=l.email?encodeURIComponent(l.email):"";
+  const L=[["LinkedIn search",`https://www.google.com/search?q=${encodeURIComponent('site:linkedin.com/in "'+l.name+'"')}`],["Facebook",`https://www.google.com/search?q=${encodeURIComponent('site:facebook.com "'+l.name+'"')}`],["Instagram",`https://www.google.com/search?q=${encodeURIComponent('site:instagram.com "'+l.name+'"')}`],["Google",`https://www.google.com/search?q=${encodeURIComponent('"'+l.name+'" Ontario')}`]];
+  if(l.email) L.push(["Email search",`https://www.google.com/search?q=${encodeURIComponent('"'+l.email+'"')}`]);
+  const s=l.social||{}; if(/^https:\/\//.test(s.linkedIn||"")) L.unshift(["LinkedIn (FUB)",s.linkedIn]); if(/^https:\/\//.test(s.facebook||"")) L.unshift(["Facebook (FUB)",s.facebook]); if(/^https:\/\//.test(s.twitter||"")) L.unshift(["X (FUB)",s.twitter]);
+  return L;
+}
+function vEnrich(){
+  const list=S.leads.filter(l=>!l.dnc&&l.type!=="other"||true).filter(l=>!l.dnc).sort((a,b)=>b.score-a.score);
+  const have=S.leads.filter(l=>l.social&&(l.social.linkedIn||l.social.facebook||l.social.twitter||l.social.company||l.social.title)).length;
+  const need=list.filter(l=>!l.social).slice(0,40);
+  return `<div class="grid kpis"><div class="card kpi"><b>${have}</b><span>Already enriched by FUB</span></div><div class="card kpi gold"><b>${S.leads.length-have}</b><span>No online profile on file</span></div></div>
+  <div class="note"><b>How enrichment works here.</b> FUB already stores LinkedIn, company, title and bio when it can match someone. For the rest, open a lead and use the one-click LinkedIn, Facebook, Instagram and Google searches, then <b>Ask Claude</b> to turn what FUB knows into a one-paragraph profile, a personal opener and call prep. Claude does not browse the web from this page, so paste what you find into the FUB note and re-run it for a sharper opener.</div>
+  <h2>Best leads to research first</h2><p class="sub">Highest score with no profile on file. Click a lead to open its enrichment panel.</p>`+leadRows(need,{});
+}
+function vClean(){
+  const L=S.leads; const phoneMap={},mailMap={}; L.forEach(l=>{if(l.phone)(phoneMap[l.phone]=phoneMap[l.phone]||[]).push(l);if(l.email)(mailMap[l.email.toLowerCase()]=mailMap[l.email.toLowerCase()]||[]).push(l)});
+  const issues={dup:new Set(),badphone:[],bademail:[],nocontact:[],junk:[],nosource:[],caps:[]};
+  Object.values(phoneMap).concat(Object.values(mailMap)).forEach(a=>{if(a.length>1)a.forEach(l=>issues.dup.add(l))});
+  L.forEach(l=>{ if(l.phoneBad) issues.badphone.push(l); if(l.emailBad) issues.bademail.push(l); if(!l.phone&&!l.email) issues.nocontact.push(l);
+    if(/^(test|tag test|tsf setup)|[|•🔥✨💎]/i.test(l.name)||/\b(test|do not contact)\b/i.test(l.name)||l.name.length>40) issues.junk.push(l);
+    if(!l.source||/unspecified/i.test(l.source)) issues.nosource.push(l);
+    if(l.name.length>3&&l.name===l.name.toUpperCase()&&/[A-Z]/.test(l.name)) issues.caps.push(l); });
+  const cards=[["dup","Possible duplicates",[...issues.dup]],["badphone","Invalid phone",issues.badphone],["bademail","Invalid email",issues.bademail],["nocontact","No phone or email",issues.nocontact],["junk","Junk / test names",issues.junk],["nosource","No source",issues.nosource],["caps","ALL-CAPS names",issues.caps]];
+  S.issueCards=cards;
+  let h=`<h2>Clean up what's already in FUB</h2><p class="sub">Checks the ${L.length} loaded leads. Tag problem records so they appear in a Smart List, then fix them in batches. Nothing is deleted.</p>`;
+  h+=L.length?`<div class="grid kpis">`+cards.map(([k,n,a])=>`<div class="card kpi ${a.length?"gold":""}" style="cursor:pointer" data-issue="${k}"><b>${a.length}</b><span>${n}</span></div>`).join("")+`</div><div id="issueList"></div>`:`<div class="card empty">Load leads (top right) to scan them.</div>`;
+  h+=`<h2>Import leads</h2><p class="sub">Paste a CSV or drop a file. Names, phones and emails are cleaned, duplicates flagged, and leads sorted by type before anything is sent to FUB.</p>
+  <div class="card"><div class="filters"><input type="file" id="impFile" accept=".csv,.tsv,.txt"><span style="color:var(--mute)">or paste below</span></div>
+  <textarea id="impText" placeholder="First Name,Last Name,Email,Phone,Source,Tags&#10;Jane,Doe,jane@example.com,416-555-0123,Open House,Buyer">${esc(S.imp.raw||"")}</textarea>
+  <div class="filters"><button class="btn" id="impParse">Clean & preview</button><button class="btn sec sm" id="impSample">Use sample</button></div></div><div id="impOut"></div>`;
+  return h;
+}
+function vPlaybooks(){
+  const T=PLAYBOOK[S.pb]; const msg=(m)=>`<pre class="msg">${esc(m)}</pre><button class="btn sec sm" data-copy="${esc(m)}">Copy</button>`;
+  let h=`<h2>Playbooks by lead type</h2><div class="pb-tabs">${Object.entries(PLAYBOOK).map(([k,v])=>`<button data-pb="${k}" class="${S.pb===k?"on":""}">${esc(v.name)}</button>`).join("")}</div>
+  <div class="note"><b>${esc(T.name)}.</b> ${esc(T.who)} <br><b>Goal:</b> ${esc(T.goal)}</div>`;
+  h+=`<details open><summary>1 · Stages & pipeline</summary><div><div class="flow">${T.stages.map((s,i)=>`<span>${esc(s)}</span>${i<T.stages.length-1?"<em>→</em>":""}`).join("")}</div><p class="sub">${esc(T.stageNote)}</p></div></details>`;
+  h+=`<details open><summary>2 · Speed-to-lead & follow-up cadence</summary><div><div class="note">${esc(T.sla)}</div>${CADENCE.map(c=>`<div class="step"><b>${esc(c[0])}</b><div>${esc(c[1])}</div></div>`).join("")}<p class="sub"><b>${esc(T.name)} adjustment:</b> ${esc(T.cadenceTip)}</p></div></details>`;
+  h+=`<details><summary>3 · Email & text drips (with timing)</summary><div>${T.drips.map(d=>`<div class="step"><b>${esc(d[0])}<br><span style="color:var(--mute);font-weight:400">${esc(d[1])}</span></b><div>${d[2]?`<b>Subject:</b> ${esc(d[2])}`:""}${msg(d[3])}</div></div>`).join("")}<p class="sub">Replace [brackets] with the lead's details. Send texts only with consent and always include an opt-out line on bulk campaigns.</p></div></details>`;
+  h+=`<details><summary>4 · Call script</summary><div>${["Opener","Discover","Bridge to appointment","Voicemail"].map((k,i)=>{const v=T.script[["open","discover","bridge","vm"][i]];return `<h3 style="margin-top:10px">${k}</h3>`+(Array.isArray(v)?`<ol>${v.map(q=>`<li>${esc(q)}</li>`).join("")}</ol>`:msg(v))}).join("")}</div></details>`;
+  h+=`<details><summary>5 · Objection handling</summary><div>${T.objections.map(o=>`<div class="step"><b>"${esc(o[0])}"</b><div>${msg(o[1])}</div></div>`).join("")}</div></details>`;
+  h+=`<details><summary>6 · Tags & smart lists</summary><div><h3>Tags</h3><p>${T.tags.map(t=>`<span class="chip gold">${esc(t)}</span>`).join("")}</p><h3>Smart lists to build</h3>${T.smart.map(s=>`<div class="step"><b>${esc(s[0])}</b><div>${esc(s[1])}</div></div>`).join("")}</div></details>`;
+  h+=`<details><summary>7 · Nurture & long-term plan</summary><div>${T.nurture.map(s=>`<div class="step"><b>${esc(s[0])}</b><div>${esc(s[1])}</div></div>`).join("")}</div></details>`;
+  h+=`<details><summary>8 · Appointment-setting steps</summary><div><ol>${T.appt.map(a=>`<li>${esc(a)}</li>`).join("")}</ol><p class="sub">Booking link to send: <a href="${CALENDLY}" target="_blank" rel="noopener">Book a 20-minute call</a></p></div></details>`;
+  h+=`<details><summary>9 · Lead sources for this type</summary><div>${T.sources.map(s=>`<div class="step"><b>${esc(s[0])}</b><div>${esc(s[1])}</div></div>`).join("")}</div></details>`;
+  return h;
+}
+function vSetup(){
+  const planRows=S.plans.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${num(p.stepCount)}</td><td>${num(p.contactsRunningCount)}</td><td>${p.stopOnContacted?"Yes":"No"}</td></tr>`).join("");
+  return `<h2>Smart Lists in your FUB (${S.smart.length})</h2><div class="card">${S.smart.length?S.smart.map(s=>`<span class="chip">${esc(s.name)}</span>`).join(""):'<span class="empty">None loaded yet — press Load FUB leads.</span>'}</div>
+  <h2>Action Plans (${S.plans.length})</h2><div class="wrap"><table><thead><tr><th>Plan</th><th>Steps</th><th>Running now</th><th>Stops when contacted</th></tr></thead><tbody>${planRows||'<tr><td colspan=4 class="empty">None loaded yet.</td></tr>'}</tbody></table></div>
+  <h2>Recommended Smart Lists for the inside sales desk</h2><p class="sub">Build these once in FUB (Smart Lists → New). The API can read but not create them.</p>
+  <div class="card">${SMART_RECS.map(s=>`<div class="step"><b>${esc(s[0])}</b><div>${esc(s[1])}</div></div>`).join("")}</div>
+  <h2>Tag standard</h2><div class="card"><p class="sub">One consistent set keeps scoring and smart lists reliable.</p>${TAG_STD.map(g=>`<div class="step"><b>${esc(g[0])}</b><div>${g[1].map(t=>`<span class="chip gold">${esc(t)}</span>`).join("")}</div></div>`).join("")}</div>`;
+}
+
+/* ---------- drawer ---------- */
+function openLead(id){
+  const l=S.leads.find(x=>x.id==id); if(!l) return; const d=$("#drawer"); const s=l.social||{};
+  const links=socialLinks(l).map(([n,u])=>`<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" ");
+  d.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px"><div><h2 style="margin:0">${esc(l.name)}</h2><span class="pill ${l.heat}">${l.heat.toUpperCase()} · ${l.score}</span> <span class="chip">${esc(TYPES[l.type].name)}</span></div><button class="btn sec sm" id="dClose">Close</button></div>
+  <div class="note"><b>Next move:</b> ${esc(nextAction(l))}</div>
+  <div class="acts">${l.phone?`<a class="btn" href="tel:+1${l.phone}">Call ${esc(fmtPhone(l.phone))}</a><button class="btn sec" data-copy="${esc(fmtPhone(l.phone))}">Copy number</button>`:""}${l.email?`<button class="btn sec" data-copy="${esc(l.email)}">Copy email</button>`:""}<a class="btn sec" href="https://app.followupboss.com/2/people/view/${l.id}" target="_blank" rel="noopener">Open in FUB</a></div>
+  <dl class="kv"><dt>Stage</dt><dd>${esc(l.stage||"—")}</dd><dt>Source</dt><dd>${esc(l.source||"—")}</dd><dt>Assigned</dt><dd>${esc(l.assignedTo||"—")}</dd><dt>Created</dt><dd>${ago(l.created)}</dd><dt>Last activity</dt><dd>${ago(l.lastActivity)}</dd><dt>Next task</dt><dd>${l.nextTask?ago(l.nextTask):"none"}</dd><dt>Budget</dt><dd>${fmt$(l.price)}</dd><dt>Touches</dt><dd>${num(l.callsOutgoing)} calls out · ${num(l.textsSent)} texts out / ${num(l.textsReceived)} in · ${num(l.emailsSent)} emails out / ${num(l.emailsReceived)} in</dd><dt>Web</dt><dd>${num(l.websiteVisits)} visits · ${num(l.propertiesViewed)} viewed · ${num(l.propertiesSaved)} saved</dd><dt>Tags</dt><dd>${l.tags.length?chipTags(l,20):"none"}</dd><dt>Email</dt><dd>${esc(l.email||"—")}${l.emailBad?' <span class="chip red">invalid</span>':""}</dd></dl>
+  ${l.lastCommunication&&l.lastCommunication.content?`<h3>Last message (${esc(l.lastCommunication.direction||"")}, ${ago(l.lastCommunication.date)})</h3><pre class="msg">${esc(String(l.lastCommunication.content).slice(0,500))}</pre>`:""}
+  <h3>Why this score</h3><p>${l.reasons.length?l.reasons.map(r=>`<span class="chip ${r[0]==="-"?"red":"gold"}">${esc(r)}</span>`).join(""):"No signals yet."}</p>
+  <h3>Online presence</h3>${(s.company||s.title||s.location||s.bio||s.linkedIn)?`<dl class="kv"><dt>Title</dt><dd>${esc(s.title||"—")}</dd><dt>Company</dt><dd>${esc(s.company||"—")}</dd><dt>Location</dt><dd>${esc(s.location||"—")}</dd><dt>Bio</dt><dd>${esc(String(s.bio||"—").slice(0,300))}</dd></dl>`:`<p class="sub">FUB has no profile data for this lead.</p>`}
+  <div class="acts">${links}</div>
+  <button class="btn" id="askC">Ask Claude: profile + opener + call prep</button><div id="askOut"></div>
+  <h3 style="margin-top:18px">Update in FUB</h3>
+  <div class="acts"><button class="btn sec" id="wContacted">Mark contacted</button><input type="text" id="wTag" placeholder="Add tag, e.g. hot" style="flex:1;min-width:120px"><button class="btn sec" id="wTagBtn">Add tag</button></div><p class="sub">Marking contacted pauses any running action plan. Every change asks you to confirm first.</p>`;
+  $("#scrim").classList.add("open"); d.classList.add("open");
+  $("#dClose").onclick=closeDrawer; d.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(b.dataset.copy));
+  $("#askC").onclick=()=>askClaude(l);
+  $("#wContacted").onclick=async()=>{ if(!await confirmBox("Mark contacted?",`Set <b>${esc(l.name)}</b> as contacted in Follow Up Boss. This pauses their action plans.`,"Mark contacted")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,contacted:true}); l.contacted=1; Object.assign(l,prep(l)); toast("Marked contacted"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
+  $("#wTagBtn").onclick=async()=>{ const t=$("#wTag").value.trim(); if(!t) return; if(!await confirmBox("Add tag?",`Add tag <b>${esc(t)}</b> to ${esc(l.name)}. Existing tags are kept.`,"Add tag")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,tags:[t],mergeTags:true}); l.tags=l.tags.concat(t); Object.assign(l,prep(l)); toast("Tag added"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
+}
+function closeDrawer(){ $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); }
+async function askClaude(l){
+  const out=$("#askOut"); if(!S.sample){ out.innerHTML='<div class="err">Claude isn\'t available in this view.</div>'; return; }
+  out.innerHTML='<p><span class="spin" style="border-color:#0B254533;border-top-color:#0B2545"></span> Thinking…</p>';
+  const s=l.social||{};
+  const facts=`Name: ${l.name}\nType: ${TYPES[l.type].name}\nSource: ${l.source}\nTags: ${l.tags.join(", ")||"none"}\nBudget: ${l.price||"unknown"}\nWebsite visits: ${num(l.websiteVisits)}, properties viewed: ${num(l.propertiesViewed)}, saved: ${num(l.propertiesSaved)}\nCalls out: ${num(l.callsOutgoing)}, texts in: ${num(l.textsReceived)}\nLast message: ${l.lastCommunication&&l.lastCommunication.content?String(l.lastCommunication.content).slice(0,300):"none"}\nFUB profile: title=${s.title||""}; company=${s.company||""}; location=${s.location||""}; bio=${String(s.bio||"").slice(0,300)}`;
+  const prompt=`You are an inside-sales coach for Team Sapphire, a Greater Toronto Area real estate team (Mahesh Khatri, Broker of Record; Rakhee Khatri, Sales Representative; Sapphire Real Estate Inc., Brokerage). Brand voice: warm, people-before-properties, plain, never pushy. Using ONLY the facts below, write: (1) PROFILE: 2 sentences on who this lead likely is and what they likely want, flagging anything you are guessing. (2) OPENER: a 20-second phone opener. (3) TEXT: a first text under 280 characters. (4) ASK: 3 discovery questions. (5) RISK: one thing to verify (consent, wrong number, already working with another agent). Do not invent facts, stats or credentials. Do not claim to have looked anything up online.\n\nFACTS:\n${facts}`;
+  try{ const r=await S.sample(prompt,{modelTier:"quick"}); out.innerHTML=`<pre class="msg">${esc(r.text)}</pre><button class="btn sec sm" id="cpAsk">Copy</button>`; $("#cpAsk").onclick=()=>copy(r.text); }
+  catch(e){ out.innerHTML=`<div class="err">${e&&e.code==="not_granted"?"Claude access wasn't allowed for this page.":"Couldn't reach Claude. "+esc(e&&e.message||"")}</div>`; }
+}
+
+/* ---------- import & clean ---------- */
+function parseCSV(t){
+  const delim=(t.split("\n")[0].match(/\t/g)||[]).length>(t.split("\n")[0].match(/,/g)||[]).length?"\t":",";
+  const rows=[];let r=[],c="",q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){ if(ch==='"'&&t[i+1]==='"'){c+='"';i++} else if(ch==='"') q=false; else c+=ch; }
+    else if(ch==='"') q=true; else if(ch===delim){r.push(c);c=""} else if(ch==="\n"||ch==="\r"){ if(ch==="\r"&&t[i+1]==="\n") i++; r.push(c);c=""; if(r.some(x=>x.trim())) rows.push(r); r=[]; } else c+=ch; }
+  r.push(c); if(r.some(x=>x.trim())) rows.push(r); return rows;
+}
+function mapHeaders(h){
+  const idx={}; h.forEach((x,i)=>{const k=x.toLowerCase().replace(/[^a-z]/g,"");
+    if(/^(firstname|first|givenname|fname)$/.test(k)) idx.first??=i; else if(/^(lastname|last|surname|lname|familyname)$/.test(k)) idx.last??=i; else if(/^(name|fullname|contact|contactname)$/.test(k)) idx.name??=i; else if(/email/.test(k)) idx.email??=i; else if(/phone|mobile|cell|tel/.test(k)) idx.phone??=i; else if(/source|leadsource/.test(k)) idx.source??=i; else if(/tag/.test(k)) idx.tags??=i; else if(/type|interest|category/.test(k)) idx.type??=i; else if(/note|message|comment|background/.test(k)) idx.note??=i; else if(/company|organization/.test(k)) idx.company??=i; else if(/city|address/.test(k)) idx.city??=i; }); return idx;
+}
+function cleanRows(rows){
+  const idx=mapHeaders(rows[0]); const seen={}; const out=[];
+  rows.slice(1).forEach((r,n)=>{
+    const g=k=>idx[k]!=null?String(r[idx[k]]||"").trim():""; const fixes=[],probs=[];
+    let first=g("first"),last=g("last"); const full=g("name");
+    if(!first&&!last&&full){ const p=full.split(/\s+/); first=p.shift()||""; last=p.join(" "); }
+    const f2=titleCase(first.replace(/\s+/g," ")),l2=titleCase(last.replace(/\s+/g," ")); if(f2!==first||l2!==last) if(first||last) fixes.push("name case");
+    let ph=g("phone"); const phd=normPhone(ph); if(ph&&!phd) probs.push("bad phone"); else if(phd&&ph!==phd) fixes.push("phone");
+    let em=g("email").toLowerCase().replace(/\s/g,""); if(em&&!EMAIL_RE.test(em)){probs.push("bad email");em=""}
+    if(!phd&&!em) probs.push("no contact method"); if(!f2&&!l2) probs.push("no name");
+    const key=(phd||em); let dup=false; if(key){ if(seen[key]!=null){dup=true;probs.push("duplicate of row "+seen[key])} else seen[key]=n+2; }
+    const tagStr=g("tags"); const tags=tagStr?tagStr.split(/[;|]/).map(s=>s.trim()).filter(Boolean):[];
+    const typeHint=g("type"); const tmp={tags:tags.concat(typeHint?[typeHint]:[]),source:g("source"),price:0};
+    out.push({n:n+2,first:f2,last:l2,phone:phd,email:em,source:g("source"),tags,note:[g("note"),g("company")?("Company: "+g("company")):""].filter(Boolean).join(" · "),type:classify(tmp),fixes,probs,dup,skip:probs.some(p=>/no contact|no name|duplicate/.test(p))});
+  }); return out;
+}
+function renderImport(){
+  const rows=S.imp.rows; const o=$("#impOut"); if(!o) return; if(!rows.length){o.innerHTML="";return}
+  const ok=rows.filter(r=>!r.skip), bad=rows.length-ok.length;
+  o.innerHTML=`<div class="grid kpis" style="margin-top:12px"><div class="card kpi"><b>${rows.length}</b><span>Rows read</span></div><div class="card kpi gold"><b>${ok.length}</b><span>Ready to import</span></div><div class="card kpi"><b>${bad}</b><span>Skipped (dupes / no contact)</span></div><div class="card kpi"><b>${rows.filter(r=>r.fixes.length).length}</b><span>Auto-fixed</span></div></div>
+  <div class="wrap"><table><thead><tr><th>#</th><th>Name</th><th>Phone</th><th>Email</th><th>Type</th><th>Source</th><th>Cleaned</th><th>Problems</th></tr></thead><tbody>${rows.slice(0,100).map(r=>`<tr style="${r.skip?"opacity:.55":""}"><td>${r.n}</td><td>${esc((r.first+" "+r.last).trim()||"—")}</td><td>${esc(r.phone?fmtPhone(r.phone):"—")}</td><td>${esc(r.email||"—")}</td><td>${esc(TYPES[r.type].short)}</td><td>${esc(r.source||"—")}</td><td>${r.fixes.map(f=>`<span class="chip gold">${esc(f)}</span>`).join("")}</td><td>${r.probs.map(f=>`<span class="chip red">${esc(f)}</span>`).join("")}</td></tr>`).join("")}</tbody></table></div>${rows.length>100?`<p class="sub">Showing first 100 of ${rows.length}.</p>`:""}
+  <div class="card" style="margin-top:12px"><h3>Send to Follow Up Boss</h3><div class="filters"><label>Source <input type="text" id="impSrc" value="${esc(S.imp.src||"Import – "+new Date().toISOString().slice(0,10))}"></label><label>Extra tags <input type="text" id="impTags" placeholder="comma separated" value="${esc(S.imp.tags||"")}"></label></div>
+  <div class="filters"><label><input type="radio" name="impMode" value="events" ${S.imp.mode!=="person"?"checked":""}> <b>As new inquiries</b> — FUB assigns, notifies and starts action plans (recommended)</label></div>
+  <div class="filters"><label><input type="radio" name="impMode" value="person" ${S.imp.mode==="person"?"checked":""}> <b>Quietly add</b> — no automations, no notifications (good for old lists)</label></div>
+  <button class="btn" id="impGo" ${ok.length?"":"disabled"}>Import ${ok.length} leads</button> <button class="btn sec" id="impDl">Download cleaned CSV</button><div id="impStatus" style="margin-top:8px"></div></div>`;
+  $("#impGo").onclick=doImport; $("#impDl").onclick=dlClean;
+}
+async function dlClean(){
+  if(!S.dl){ toast("Downloads aren't available in this view"); return; }
+  const rows=S.imp.rows.filter(r=>!r.skip); const csv=["First Name,Last Name,Email,Phone,Source,Tags,Type"].concat(rows.map(r=>[r.first,r.last,r.email,r.phone,r.source,r.tags.join(";"),TYPES[r.type].name].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(","))).join("\n");
+  try{ await S.dl.save({filename:"cleaned-leads.csv",data:new Blob([csv],{type:"text/csv"})}); }catch(e){ toast("Download not saved"); }
+}
+async function doImport(){
+  const rows=S.imp.rows.filter(r=>!r.skip); const src=$("#impSrc").value.trim()||"Import"; const extra=$("#impTags").value.split(",").map(s=>s.trim()).filter(Boolean); const mode=document.querySelector("input[name=impMode]:checked").value;
+  S.imp.src=src;S.imp.tags=$("#impTags").value;S.imp.mode=mode;
+  if(!await confirmBox("Import into Follow Up Boss?",`${rows.length} leads will be created in your live FUB account, source <b>${esc(src)}</b>${mode==="events"?", as new inquiries (assignment, notifications and action plans can fire — including texts/emails)":" without automations"}. FUB merges contacts that match an existing email or phone.`,"Import "+rows.length)) return;
+  const st=$("#impStatus"); let done=0,fail=0,errs=[];
+  const mk=r=>{ const tags=[...new Set(r.tags.concat(extra,[TYPES[r.type].name]))].filter(t=>t&&t!=="Unsorted"); const emails=r.email?[{value:r.email}]:[], phones=r.phone?[{value:r.phone}]:[];
+    if(mode==="person") return {slug:"FOLLOW_UP_BOSS_CREATE_PERSON",args:{firstName:r.first,lastName:r.last,emails,phones,source:r.source||src,tags,stage:"Lead",deduplicate:true,background:r.note||undefined}};
+    return {slug:"FOLLOW_UP_BOSS_CREATE_EVENTS",args:{type:"Registration",source:r.source||src,system:"Team Sapphire Lead Command Center",description:r.note||undefined,person:{firstName:r.first,lastName:r.last,emails,phones,tags,stage:"Lead"}}}; };
+  for(let i=0;i<rows.length;i+=10){
+    st.innerHTML=`<span class="spin" style="border-color:#0B254533;border-top-color:#0B2545"></span> Sending ${Math.min(i+10,rows.length)} of ${rows.length}…`;
+    try{ const res=await fubBatch(rows.slice(i,i+10).map(mk)); res.forEach((x,j)=>{ if(x.ok) done++; else {fail++; errs.push("Row "+rows[i+j].n+": "+x.error)} }); }
+    catch(e){ fail+=Math.min(10,rows.length-i); errs.push(errMsg(e)); if(e&&e.code!=="tool_error") break; }
+  }
+  st.innerHTML=`<div class="${fail?"err":"note"}"><b>${done} sent to FUB</b>${fail?`, ${fail} failed.<br>${esc(errs.slice(0,4).join(" · "))}`:"."} Refresh to see them in the queue.</div>`;
+}
+function showIssues(k){
+  const c=S.issueCards.find(x=>x[0]===k); if(!c) return; const box=$("#issueList"); S.sel=new Set();
+  box.innerHTML=`<h3 style="margin-top:14px">${esc(c[1])} (${c[2].length})</h3>`+(c[2].length?`<div class="filters"><button class="btn sm" id="tagIssue">Tag these "Needs Cleanup"</button><button class="btn sec sm" id="dlIssue">Download list</button></div>`+leadRows(c[2].slice(0,60),{}):`<div class="card empty">None found 🎉</div>`);
+  box.querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>openLead(tr.dataset.id));
+  const tg=$("#tagIssue"); if(tg) tg.onclick=async()=>{ const L=c[2].slice(0,50); if(!await confirmBox("Tag leads?",`Add tag <b>Needs Cleanup</b> to ${L.length} leads in FUB (existing tags are kept). Build a Smart List on that tag to work through them.`,"Tag "+L.length)) return; let ok=0; for(let i=0;i<L.length;i+=10){ try{ const r=await fubBatch(L.slice(i,i+10).map(l=>({slug:"FOLLOW_UP_BOSS_UPDATE_PERSON",args:{id:l.id,tags:["Needs Cleanup"],mergeTags:true}}))); ok+=r.filter(x=>x.ok).length; }catch(e){ toast(errMsg(e)); break; } } toast(ok+" leads tagged"); };
+  const dl=$("#dlIssue"); if(dl) dl.onclick=async()=>{ if(!S.dl){toast("Downloads aren't available in this view");return} const csv=["ID,Name,Phone,Email,Source,Stage"].concat(c[2].map(l=>[l.id,l.name,l.phone,l.email,l.source,l.stage].map(v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"').join(","))).join("\n"); try{ await S.dl.save({filename:"fub-"+k+".csv",data:new Blob([csv],{type:"text/csv"})}) }catch(e){} };
+}
+
+/* ---------- binding ---------- */
+function bind(){
+  const m=$("#main");
+  m.querySelectorAll("tr.row").forEach(tr=>{ if(!tr.closest("#issueList")) tr.onclick=()=>openLead(tr.dataset.id); });
+  m.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(b.dataset.copy));
+  m.querySelectorAll("[data-pb]").forEach(b=>b.onclick=()=>{S.pb=b.dataset.pb;renderBody()});
+  m.querySelectorAll("[data-issue]").forEach(b=>b.onclick=()=>showIssues(b.dataset.issue));
+  const f=(id,key)=>{const e=$("#"+id); if(e) e.onchange=()=>{S.f[key]=e.value;renderBody()}}; f("ftype","type");f("fheat","heat");f("fstage","stage");f("fsource","source");
+  const q=$("#fq"); if(q){ q.oninput=()=>{S.f.q=q.value;clearTimeout(bind.t);bind.t=setTimeout(()=>{renderBody();const n=$("#fq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)}; }
+  const mo=$("#more"); if(mo) mo.onclick=()=>loadAll(true);
+  const fi=$("#impFile"); if(fi) fi.onchange=()=>{ const f0=fi.files[0]; if(!f0) return; const rd=new FileReader(); rd.onload=()=>{ $("#impText").value=String(rd.result); runParse(); }; rd.readAsText(f0); };
+  const pa=$("#impParse"); if(pa) pa.onclick=runParse;
+  const sm=$("#impSample"); if(sm) sm.onclick=()=>{ $("#impText").value="first name,last name,email,phone,source,tags\njane,DOE,Jane.Doe@Gmail.com,416 555 0142,Open House,Buyer;Condo\nJOHN,smith,john@@bad,905-555-0188,CoStar,Commercial\nAli,Khan,,(647) 555 0110,Facebook,Office for rent\njane,doe,jane.doe@gmail.com,4165550142,Open House,Buyer\nTest,Person,,,Website,"; runParse(); };
+  renderImport();
+}
+function runParse(){ const t=$("#impText").value; S.imp.raw=t; const rows=parseCSV(t); if(rows.length<2){ toast("Need a header row and at least one lead"); return; } S.imp.rows=cleanRows(rows); renderImport(); }
+$("#refresh").onclick=()=>loadAll();
+$("#scrim").onclick=closeDrawer;
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1); if(TABS.some(t=>t[0]===h)&&h!==S.tab){S.tab=h;renderTabs();renderBody()}});
+
+/* ---------- playbook content ---------- */
+const CADENCE=[
+ ["0–5 min","Call. No answer → leave a 20-second voicemail, then text within 2 minutes. Email within 10 minutes with the booking link."],
+ ["+1 hour","Second call attempt from a different time slice. Add a note in FUB."],
+ ["Day 1","Two attempts (late morning and after 5 pm). One text with a question, not a pitch."],
+ ["Day 2–3","Call + email. Use a useful piece of content (market snapshot, listing, checklist)."],
+ ["Day 5","Call + text. Change the angle: ask what changed or what's getting in the way."],
+ ["Day 7","Call + voicemail + email with two options and the 20-minute call link."],
+ ["Day 10–14","Short personal video or voice note. Last two direct attempts."],
+ ["Day 14","Break-up text (see drips). No reply → tag 'try again', move to Nurture, stop daily attempts."],
+ ["Ongoing","Every reply, view or new inquiry resets the clock: respond inside 5 minutes during business hours."]];
+const BK="Hi [First name], it's [Your name] with Team Sapphire. ";
+const PLAYBOOK={
+buyer:{name:"Residential Buyers",who:"People searching homes, condos or pre-construction in the GTA from ads, portals, open houses, the Homes-for-you site and agent-locator style inquiries.",goal:"Book a 20-minute buyer discovery call, then a buyer consultation, within 7 days of first contact.",
+ stages:["New Lead","Attempting Contact","Connected","Buyer Consult Booked","Consult Held","Active Search","Offer / Under Contract","Closed","Nurture","Past Client"],stageNote:"Move to Connected only after a real two-way conversation. 'Attempting Contact' needs an attempt count in the notes. Map these to your own FUB stage names in Pipeline & Sources.",
+ sla:"Call inside 5 minutes during 8 am–9 pm. Buyers who inquire on a specific listing get the listing answer first, then the call.",cadenceTip:"If they viewed or saved properties, lead the text with the address they viewed. If they set a budget, reference it.",
+ drips:[["Min 0","SMS",null,BK+"Saw you were looking at homes in [area]. Are you hoping to buy in the next few months or just exploring? I can send a couple that fit."],["Min 10","Email","Your [area] home search — quick question",`Hi [First name],\n\nThanks for reaching out. To send homes that actually fit, I need three answers: your budget range, your must-haves, and when you'd like to move.\n\nReply here, or grab a time that suits you: ${CALENDLY}\n\nMahesh Khatri, Broker of Record | Team Sapphire`],["Day 2","SMS",null,"Hi [First name], I pulled a few [area] options around [budget]. Want me to send them here or by email?"],["Day 4","Email","What buyers in [area] should know right now","Hi [First name],\n\nHere is a short read on what's happening in [area] and how we're helping buyers compete without overpaying. If you'd like it applied to your budget, a 20-minute call is all it takes: "+CALENDLY],["Day 7","SMS",null,"Hi [First name], still house hunting? Happy to set up alerts so you only see homes that match. Want me to?"],["Day 14","SMS (break-up)",null,"Hi [First name], I don't want to keep bugging you. Should I close your file, or is a home still on your radar for later this year?"]],
+ script:{open:"Hi [First name], it's [Your name] from Team Sapphire. You asked about [property/area] a moment ago, so I'm calling to help. Is now a good minute?",discover:["What's prompting the move, and when would you like to be in?","What price range feels comfortable, and have you spoken to a lender or mortgage broker?","Which areas and type of home — and what's a deal-breaker?","Are you working with another agent right now?"],bridge:"Based on what you told me, the fastest way to get this right is a 20-minute call where we map your budget, areas and timing. I have [day] at [time] or [day] at [time] — which is better?",vm:"Hi [First name], [Your name] with Team Sapphire about your home search in [area]. I have a couple of options to show you. Call or text me at [number] — I'll also text you now."},
+ objections:[["I'm just looking","Totally fine — that's how most great purchases start. Would it help if I sent only homes that fit your budget so you're not wasting time scrolling? No pressure to buy."],["I already have an agent","Good to hear. If you're signed with them, stay with them — I'd never interfere. If not, I'm happy to be a second opinion. Are you under a buyer agreement?"],["I need to talk to my bank first","Smart. A pre-approval makes you stronger. I can introduce you to a mortgage professional who'll do it fast, no obligation."],["Rates / the market scare me","That's fair. Let's look at your actual monthly numbers instead of headlines. A 20-minute call will show what you can afford and where you have leverage."],["Send me info by email","Of course. So I send the right info, what price range and areas should I focus on? I'll also text you the link so you have it."]],
+ tags:["Buyer","First-time buyer","Condo","Freehold","Pre-con","Pre-approved","Needs lender","Showing booked","Spoken","Hot","Try again","DNC"],smart:[["Buyers – Hot","Type = Buyer AND (tag Hot OR website visits ≥ 3 OR properties viewed ≥ 3) AND last activity ≤ 7 days"],["Buyers – Never reached","Type = Buyer AND Contacted = No AND created ≤ 14 days"],["Buyers – Need lender","Tag = Needs lender AND stage ≠ Closed"],["Buyers – Warm 30-day","Stage = Nurture AND last communication > 30 days"]],
+ nurture:[["Weekly","New-listing alerts matched to saved search."],["Monthly","Market snapshot for their neighbourhood + one useful tip."],["Quarterly","Check-in call: has timing or budget changed?"],["Triggers","Rate move, new listing in their area, price drop, saved-home price change."]],
+ appt:["Confirm budget range, areas and timing on the call.","Offer two specific times; book the call or consult in your calendar the same minute.","Send confirmation by text and email with the booking link.","Send a 3-question pre-call form (budget, must-haves, mortgage status).","Reminder 24 hours before and 2 hours before.","If no-show: call within 10 minutes, then rebook by text.","After the consult: log outcome, set stage, apply 'Active Search' plan."],
+ sources:[["Facebook / Instagram lead forms","Fast but low intent. Call inside 5 minutes; confirm the person remembers the form."],["Agent locator / portals","Often specific property inquiries. Answer the property question first."],["Open houses & sign calls","Warm, local. Follow up same day."],["Referrals & past clients","Highest trust. Call personally, thank the referrer."],["Website / Homes-for-you pages","Watch repeat visits and saved homes as buying signals."]]},
+seller:{name:"Residential Sellers",who:"Homeowners asking for a home value, thinking of selling, moving up or downsizing.",goal:"Book a listing consultation (in person or video) within 7 days and win the listing.",
+ stages:["New Lead","Attempting Contact","Connected","Valuation Booked","Listing Presentation","Listing Signed","Active Listing","Under Contract","Closed","Nurture"],stageNote:"Separate 'Valuation Booked' (a quick call) from 'Listing Presentation' (the full appointment) so you can see where sellers stall.",
+ sla:"Call inside 5 minutes. A seller who asked for a value expects a human fast — they are usually asking two or three agents.",cadenceTip:"Lead with a pricing point of view, not a brochure. Offer a pre-listing walkthrough and a no-obligation market analysis.",
+ drips:[["Min 0","SMS",null,BK+"I got your request for a home value. Are you thinking of selling soon, or just curious what it's worth?"],["Min 10","Email","Your home value in [area]",`Hi [First name],\n\nI'm preparing your home value based on recent sales nearby. A number from a website can miss condition and updates. A 15-minute walkthrough (in person or by video) gets you a much closer figure: ${CALENDLY}\n\nMahesh Khatri, Broker of Record | Team Sapphire`],["Day 2","SMS",null,"Hi [First name], I have a draft number for [address]. Want it by text, or shall we go through it in 10 minutes by phone?"],["Day 5","Email","3 things that move your sale price in [area]","Hi [First name],\n\nThree factors we see move price most in [area]: pricing strategy, preparation and presentation, and timing. Happy to show how each applies to your home. Call time: "+CALENDLY],["Day 10","SMS",null,"Hi [First name], is selling this year still on the table? If timing is flexible I can build a plan around your date."],["Day 14","SMS (break-up)",null,"Hi [First name], I'll close your file unless you'd like me to keep you posted on [area] values. Keep going or pause?"]],
+ script:{open:"Hi [First name], it's [Your name] from Team Sapphire — you asked about the value of [address]. Do you have two minutes?",discover:["What's prompting a possible sale, and what's your ideal timeline?","Where would you move next, and is the purchase tied to this sale?","How would you describe the condition and any updates?","Have you spoken with other agents, and what number do you have in mind?"],bridge:"The most accurate way to give you a number is a 20-minute walkthrough with a clear plan for price, prep and timing. I have [day] or [day] — which works?",vm:"Hi [First name], [Your name] with Team Sapphire about the value of your home at [address]. I have your numbers ready. Call me at [number]."},
+ objections:[["I just want a number","Happy to give you a range today. A range based on recent sales is most accurate once I see condition — that's why I offer a quick 15-minute walkthrough. Which day works?"],["Your commission is too high","I hear you. Let's focus on net proceeds: price, time on market and negotiation strength. Let me show you what we do and you decide if the value is there."],["Another agent quoted more","Ask them how they arrived at the number. A high price that doesn't sell costs more than a smart one. I'll show you the comparable sales behind mine."],["We're not ready yet","That's fine. The best prices go to sellers who prep early. I can give you a 90-day prep list so you're ready when you are."],["We want to wait for rates to drop","Reasonable. Let's look at your numbers both ways — selling now vs waiting — so it's a decision, not a guess."]],
+ tags:["Seller","Move-up","Downsizer","Valuation requested","Listing appt","Pre-listing prep","Competing agents","Listed","Hot","Try again","DNC"],smart:[["Sellers – Hot","Type = Seller AND (tag Hot OR valuation requested ≤ 7 days)"],["Sellers – Valuation, never reached","Type = Seller AND Contacted = No AND created ≤ 14 days"],["Sellers – 6–12 month window","Stage = Nurture AND tag Move-up"],["Sellers – Past clients 2–4 yrs","Stage = Past Client AND closing anniversary in 12 months"]],
+ nurture:[["Monthly","Neighbourhood sold report and estimated value update."],["Quarterly","Pre-listing prep tip + invite to a no-obligation walkthrough."],["Triggers","A nearby sale, a price reduction on a competing home, anniversary of purchase."],["Long-term","Annual property review call (past clients)."]],
+ appt:["Qualify motivation and timeline.","Pull comparable sales before the call.","Book a 15–20 min walkthrough or video valuation; two time options.","Confirm by text and email; send a short 'how Team Sapphire sells homes' PDF.","Ask them to gather property tax bill, upgrades list and any surveys.","Reminder 24 hours and 2 hours before; confirm address.","After: send CMA summary and next step within 24 hours."],
+ sources:[["Home value pages / ads","High volume, mixed intent — qualify quickly."],["Past clients & sphere","Best conversion; call personally."],["Expireds / neighbours of sold","Use farming postcards and the 'just sold' message."],["Referrals from agents or lenders","Reply the same day and update the referrer."],["Open-house visitors","Often ready to move up — ask about timeline."]]},
+investor:{name:"Investors",who:"Buyers of rentals, multi-residential, pre-construction assignments and commercial investment property, including CoStar-sourced owners and refinance prospects.",goal:"Book an investment strategy call (20 minutes) and earn a place on the investor deal list.",
+ stages:["New Lead","Attempting Contact","Connected","Strategy Call Booked","Criteria Captured","Deal Flow (Active)","Offer / Due Diligence","Closed","Portfolio Nurture","Past Client"],stageNote:"'Criteria Captured' is the key stage: price range, asset class, cap-rate or cash-flow target, financing and timeline are logged in the notes.",
+ sla:"Call inside 5 minutes for inbound; CoStar or list-sourced owners are outbound — batch calls in two blocks per day.",cadenceTip:"Investors respond to specifics: numbers, comps, financing path. Send one data point per touch, never a generic newsletter.",
+ drips:[["Min 0","SMS",null,BK+"Saw your interest in investment property. Are you buying in the next 6 months, or building a longer-term plan?"],["Min 10","Email","Investment criteria — 3 quick questions",`Hi [First name],\n\n1) Asset class (condo, multi-res, commercial)?\n2) Price range and down payment?\n3) Cash-flow or appreciation focus?\n\nOnce I have these I can send matching opportunities. Or book a 20-minute strategy call: ${CALENDLY}\n\nMahesh Khatri, Broker of Record | Team Sapphire`],["Day 3","Email","A deal that fits (or doesn't) — and why","Hi [First name],\n\nHere is a simple breakdown of how I analyze a deal: purchase price, rent, expenses, financing and exit. If you send me one property you're considering, I'll run it with you. Call: "+CALENDLY],["Day 7","SMS",null,"Hi [First name], what return are you targeting on your next purchase? I'll keep an eye out for fits."],["Day 14","SMS (break-up)",null,"Hi [First name], should I keep sending investment opportunities, or pause until you're ready?"]],
+ script:{open:"Hi [First name], [Your name] with Team Sapphire. You showed interest in investment property — do you have a couple of minutes to tell me what you're looking for?",discover:["What do you own today, and what's the next purchase you want to make?","Budget, down payment and financing — conventional, private or commercial?","Target: cash flow now or appreciation over time?","Timeline and how many properties in the next 12–24 months?"],bridge:"I'd like to put together a short list that matches your numbers. A 20-minute strategy call gets us your criteria and a plan — [day] or [day]?",vm:"Hi [First name], [Your name] with Team Sapphire. I have investment opportunities that may match your goals. Call or text me at [number]."},
+ objections:[["I'm just researching","Smart. The best investors do. I can send one analysis a month so you can see how deals really work, with no obligation."],["I only buy off-market","I get that. Tell me your criteria and I'll bring you what I hear before it hits the market, as I'm able."],["Rates make the numbers not work","Let's test your numbers at today's rates and at a few scenarios. Some deals still work, and knowing which is useful."],["I work with another broker","Good. I'm happy to be a second set of eyes on deals. Who's your lender, and what do they need to see?"],["Send me a list","I will. To avoid noise, what asset class and price range should I filter by?"]],
+ tags:["Investor","Multi-res","Condo investor","Pre-con assignment","Commercial","CoStar","Refinance","Criteria captured","Hot","Try again","DNC"],smart:[["Investors – Hot","Type = Investor AND (tag Hot OR replied ≤ 7 days)"],["Investors – Criteria missing","Type = Investor AND tag ≠ Criteria captured"],["CoStar – Mortgage due soon","Tag CoStar AND note/field mortgage renewal within 12 months"],["Investors – Quarterly check-in","Stage = Portfolio Nurture AND last communication > 90 days"]],
+ nurture:[["Monthly","One analyzed deal or market data point."],["Quarterly","Portfolio review: refinance, equity, new targets."],["Triggers","Rate change, yield change in their area, a listing matching criteria, mortgage renewal date."],["Long-term","Annual strategy call."]],
+ appt:["Capture criteria in three questions.","Offer two times for a 20-minute strategy call.","Send confirmation with a short criteria form.","Prep: shortlist 2–3 example deals.","Reminder 24 hours and 2 hours before.","After the call: send the criteria summary and set 'Deal Flow'.","Log financing contact and next review date."],
+ sources:[["CoStar lists","Cold outbound; lead with a relevant observation about their property or lender timeline."],["Facebook / Instagram investor ads","Qualify budget early to protect time."],["Investor events & webinars","Follow up same day with the slides."],["Mortgage broker & lender partners","Reciprocal referrals; keep partners updated."],["Past clients & landlords","Ask about portfolio expansion."]]},
+rent:{name:"Office Rentals",who:"Business owners and professionals looking to lease office space in Mississauga and nearby GTA areas (tenant-side), typically from Facebook office-for-rent ads.",goal:"Capture space requirements and book a tenant needs call, then tours within a week.",
+ stages:["New Lead","Attempting Contact","Needs Captured","Shortlist Sent","Tours Booked","Toured","LOI / Offer to Lease","Lease Signed","Nurture"],stageNote:"Record size (sq ft), budget per month, desired start date and number of staff at 'Needs Captured'.",
+ sla:"Call inside 5 minutes. Many are small businesses with limited time — offer a text-first path.",cadenceTip:"Ask early whether they are a tenant or a landlord. Also confirm the number is a business line and the lease timeline.",
+ drips:[["Min 0","SMS",null,BK+"Thanks for your interest in office space. How many people will use it, and when do you need to move in?"],["Min 10","Email","Office space — quick questions",`Hi [First name],\n\nTo shortlist the right spaces: area, size (sq ft or desks), monthly budget, move-in date, and any must-haves (parking, transit, meeting rooms). Reply or book a 20-minute call: ${CALENDLY}\n\nMahesh Khatri, Broker of Record | Team Sapphire`],["Day 2","SMS",null,"Hi [First name], I've found a few spaces in [area] around [budget]. Want photos by text or email?"],["Day 5","Email","Shortlist: offices in [area]","Hi [First name],\n\nAttached are [2–3] options that fit your size and budget. I can book tours back-to-back so it takes one afternoon. Which day suits you?"],["Day 10","SMS",null,"Hi [First name], are you still looking for office space? Plenty of time left to negotiate if your lease ends in [month]."],["Day 14","SMS (break-up)",null,"Hi [First name], should I close your office search file, or keep sending options as they come up?"]],
+ script:{open:"Hi [First name], [Your name] with Team Sapphire — you asked about office space. Do you have two minutes to tell me what you need?",discover:["How many people, and how much space (sq ft or desks)?","Which area and what's your monthly budget?","When does your current lease end or when do you need to start?","What matters most: parking, transit, client-facing, shared amenities?"],bridge:"I'll shortlist the best matches and book tours together so you see them in one trip. I have [day] or [day] — which works?",vm:"Hi [First name], [Your name] with Team Sapphire about your office space search. I have a few options to show you. Call or text me at [number]."},
+ objections:[["I'm just looking for prices","Happy to share ranges. They vary a lot by building and term, so share size and area and I'll give you real numbers."],["I'll find one myself","You can. I can save you time on negotiating free rent, fit-out allowance and terms, and tenant representation doesn't cost you extra in most cases."],["Not now — lease ends later","Good to start early; the best spaces and terms go to tenants who start 6–9 months out. I'll set reminders."],["Is this an agent or a landlord?","I represent tenants and buyers. I'll show you spaces from multiple landlords and negotiate for your side."],["Too expensive","Let's look at net effective cost: free rent, allowances and term. A smaller or shared option may also fit."]],
+ tags:["Office for rent","Tenant","Mississauga","Needs captured","Shortlist sent","Tour booked","Toured","Lease signed","Hot","Try again","DNC"],smart:[["Office Rent – Hot","Tag Office for rent AND (tag Hot OR replied ≤ 7 days)"],["Office Rent – Needs not captured","Tag Office for rent AND tag ≠ Needs captured"],["Office Rent – Tours this week","Tag Tour booked AND next task ≤ 7 days"],["Office Rent – Lease expiry 6–12 months","Custom field lease end within 12 months"]],
+ nurture:[["Bi-weekly","New listings matching size and area."],["Monthly","Market note: average asking rents and concessions in their area."],["Triggers","New building listed, price drop, their lease expiry window."],["Long-term","Annual lease review call."]],
+ appt:["Capture size, area, budget, start date.","Shortlist 2–3 spaces within 24 hours.","Offer a single tour afternoon; book all viewings.","Confirm each tour with building contacts.","Reminder day before + morning of.","After tours: compare in a one-page summary.","Move to LOI stage with negotiation plan."],
+ sources:[["Facebook / Instagram office-for-rent ads","Check business name and tenant vs landlord early."],["Google search / website","Capture size and area on the form."],["Referrals from other tenants & brokers","Ask who else is moving."],["Sign calls on office buildings","Pitch other suites too."],["Past tenants renewing","Contact 9–12 months before lease expiry."]]},
+osale:{name:"Office For Sale",who:"Owner-users, investors and professionals looking to buy commercial office space in Mississauga and the GTA, or owners considering selling.",goal:"Book a commercial buyer or seller discovery call and begin a property search or listing evaluation.",
+ stages:["New Lead","Attempting Contact","Connected","Criteria Captured","Financing Check","Viewings","Offer","Due Diligence","Closed","Nurture"],stageNote:"Add 'Financing Check' for commercial buyers: down payment, lender and use of space (owner-occupied or investment).",
+ sla:"Call inside 5 minutes. Many are business owners with limited time — confirm preferred contact method.",cadenceTip:"Confirm early whether they are buying, selling, or both. Owner-users and investors need different questions and different financing.",
+ drips:[["Min 0","SMS",null,BK+"Thanks for your interest in office space for sale. Are you buying for your own business or as an investment?"],["Min 10","Email","Office purchase — quick questions",`Hi [First name],\n\nSo I send the right listings: size, area, budget, owner-occupied or investment, and timeline. Reply here or book a 20-minute call: ${CALENDLY}\n\nMahesh Khatri, Broker of Record | Team Sapphire`],["Day 3","Email","Owner-occupy vs lease: how to decide","Hi [First name],\n\nA short framework for comparing buying and leasing office space: monthly cost, equity, flexibility and financing. Happy to run your numbers on a call: "+CALENDLY],["Day 7","SMS",null,"Hi [First name], I have two office properties that may fit [budget]. Want details here or by email?"],["Day 14","SMS (break-up)",null,"Hi [First name], should I keep you on the list for office properties, or close your file?"]],
+ script:{open:"Hi [First name], [Your name] with Team Sapphire — you asked about office space for sale. Is this for your own business or an investment?",discover:["Size, area and budget?","Owner-occupied or investment (and if owner-occupied, how many staff)?","Down payment and financing — have you spoken to a commercial lender?","Timeline, and do you currently lease or own?"],bridge:"I'll shortlist properties that fit, and introduce a commercial lender if helpful. A 20-minute call will lock in the criteria — [day] or [day]?",vm:"Hi [First name], [Your name] with Team Sapphire about your office purchase search. I have options to review with you. Call or text me at [number]."},
+ objections:[["I'm just exploring","Understood. Many buyers explore for months. I can send you one or two matching properties a month so you see real pricing."],["Prices are too high","Let's compare monthly cost of owning vs leasing; sometimes owning is within a few hundred dollars of rent and builds equity."],["Need financing first","Smart. I can introduce a commercial lender so you know your numbers before viewings."],["I want to sell my office","Great — I can prepare a valuation and a marketing plan. Can we book 20 minutes to review the property?"],["I work with another broker","That's fine. If you aren't under a signed agreement I'd love to be your second option."]],
+ tags:["Office for sale","Owner-user","Investor buyer","Seller (commercial)","Criteria captured","Financing check","Viewing booked","Offer","Hot","Try again","DNC"],smart:[["Office Sale – Hot","Tag Office for sale AND (tag Hot OR replied ≤ 7 days)"],["Office Sale – Financing check","Tag Financing check"],["Office Sale – Sellers","Tag Seller (commercial)"],["Office Sale – Viewings this week","Tag Viewing booked AND next task ≤ 7 days"]],
+ nurture:[["Bi-weekly","New office listings matching criteria."],["Monthly","Commercial market note for Mississauga / GTA."],["Triggers","New listing, price change, rate change, lease expiry for owner-users."],["Long-term","Quarterly check-in with investors."]],
+ appt:["Confirm buy / sell / both.","Capture size, area, budget, financing.","Offer two call times for a 20-minute discovery call.","Send confirmation and a short criteria form.","Prep two or three properties and a lender introduction.","Reminder 24 hours and 2 hours before.","After the call: shortlist within 48 hours and book viewings."],
+ sources:[["Facebook / Instagram commercial ads","Qualify owner-user vs investor early."],["CoStar owner lists","Use property-specific openers."],["Commercial lenders and accountants","Warm referral partners; follow up and report back."],["Past commercial clients","Ask about expansion or disposal plans."],["Website / SEO pages for commercial offices","Capture size and area on the form."]]}
+};
+const SMART_RECS=[
+ ["🔥 Call Now — Hot","Contacted = No OR replied in last 72 hours, AND tag contains Hot, AND tag does NOT contain DNC. Sort by last activity."],
+ ["⚡ Speed-to-Lead","Created in last 24 hours AND Contacted = No. Check every 15 minutes in business hours."],
+ ["💬 Reply Needed","Last communication = incoming within 3 days."],
+ ["📆 Tasks Due Today / Overdue","Next task ≤ today AND assigned to me."],
+ ["🔁 Try Again (4+ attempts)","Tag = try again AND last communication > 7 days."],
+ ["🧹 Needs Cleanup","Tag = Needs Cleanup (set by this dashboard)."],
+ ["🚫 Do Not Contact","Tag contains DNC / Do not call / Stop all contact / Wrong phone number. Exclude from every action plan."],
+ ["🏢 Office Rent / Office Sale / Investor / Buyer / Seller","One list per type using the tag standard below, so each follows its own playbook."]];
+const TAG_STD=[["Lead type",["Buyer","Seller","Investor","Office for rent","Office for sale"]],["Temperature",["Hot","Warm","Cold","Try again"]],["Progress",["Spoken","Needs captured","Criteria captured","Appointment set","Showing booked","Tour booked","Consult held"]],["Safety",["DNC","Do not call","Wrong phone number","Needs Cleanup"]]];
+
+/* ---------- boot ---------- */
+(async function(){
+  const h=location.hash.slice(1); if(TABS.some(t=>t[0]===h)) S.tab=h;
+  renderTabs(); renderHeader(); renderBody();
+  try{ S.mcp=await claude.use("mcp"); }catch(e){}
+  try{ S.sample=await claude.use("sample"); }catch(e){}
+  try{ S.dl=await claude.use("downloads"); }catch(e){}
+  if(S.mcp) loadAll(); else { S.err="Connector access isn't available in this view. Open the artifact in claude.ai and allow Composio."; renderBody(); }
+})();
+</script>
+</body>
+</html>
