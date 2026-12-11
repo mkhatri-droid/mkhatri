@@ -166,6 +166,7 @@ function errMsg(e){
 }
 
 /* ---------- loading ---------- */
+const isCoStar=l=>/costar/i.test(String(l.source||''))||(l.tags||[]).some(t=>/costar/i.test(t));
 async function loadAll(more){
   if(S.loading) return; S.loading=true; S.err=null; renderHeader();
   try{
@@ -175,16 +176,17 @@ async function loadAll(more){
         fub("FOLLOW_UP_BOSS_LIST_SMART_LISTS",{all:true,limit:100}).catch(()=>null),
         fub("FOLLOW_UP_BOSS_LIST_ACTION_PLANS",{limit:100,status:"Active"}).catch(()=>null)]);
       S.stages=(st&&st.stages)||[]; S.smart=(sl&&sl.smartlists)||[]; S.plans=(ap&&ap.actionPlans)||[];
-      S.leads=[]; S.next=null;
+      S.leads=[]; S.next=null; S.fetched=0; S.seen=new Set(); S.skipped=0;
     }
-    const target=S.leads.length+200; let lim=S.lim||25;
-    for(let i=0;i<40&&S.leads.length<target;i++){
-      const args={limit:lim,sort:"-created",fields:FIELDS,offset:S.leads.length};
+    const target=S.leads.length+200; S.seen=S.seen||new Set(); S.fetched=S.fetched||0; let lim=S.lim||25;
+    for(let i=0;i<80&&S.leads.length<target;i++){
+      const args={limit:lim,sort:"-created",fields:FIELDS,offset:S.fetched};
       let d; try{ d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",args); }
       catch(e){ if(/too large/i.test(errMsg(e))&&lim>5){ lim=Math.max(5,Math.floor(lim/2)); S.lim=lim; i--; continue; } throw e; }
       S.total=(d._metadata&&d._metadata.total)||S.total;
-      const have=new Set(S.leads.map(x=>x.id)); const fresh=(d.people||[]).filter(x=>!have.has(x.id));
-      S.leads=S.leads.concat(fresh.map(prep));
+      const raw=d.people||[]; const fresh=raw.filter(x=>!S.seen.has(x.id)); fresh.forEach(x=>S.seen.add(x.id)); S.fetched+=fresh.length;
+      const prepped=fresh.map(prep), keep=prepped.filter(l=>!isCoStar(l)); S.skipped+=prepped.length-keep.length;
+      S.leads=S.leads.concat(keep);
       S.next=fresh.length&&(d.people||[]).length>=lim?"more":null; renderBody();
       if(!S.next) break;
     }
@@ -255,7 +257,7 @@ function nextAction(l){
 }
 
 /* ---------- header / tabs ---------- */
-const TABS=[["today","Today"],["leads","Leads"],["pipeline","Pipeline & Sources"],["enrich","Enrich"],["coach","Sales Skills"],["clean","Import & Clean"],["playbooks","Playbooks"],["setup","FUB Setup"]];
+const TABS=[["today","Today"],["leads","Leads"],["pipeline","Pipeline & Sources"],["enrich","Enrich"],["coach","Sales Skills"],["clean","Import & Clean"],["commercial","Commercial"],["playbooks","Playbooks"],["setup","FUB Setup"]];
 function renderTabs(){ $("#tabs").innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${S.tab===k?"on":""}">${n}</button>`).join(""); $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.t)); }
 function go(t){ S.tab=t; try{ location.hash=t }catch(e){} renderTabs(); renderBody(); window.scrollTo(0,0); }
 function renderHeader(){
@@ -264,10 +266,10 @@ function renderHeader(){
 }
 function renderBody(){
   const m=$("#main"); const sy=window.scrollY;
-  const fn={today:vToday,leads:vLeads,pipeline:vPipeline,enrich:vEnrich,coach:vCoach,clean:vClean,playbooks:vPlaybooks,setup:vSetup}[S.tab]||vToday;
+  const fn={today:vToday,leads:vLeads,pipeline:vPipeline,enrich:vEnrich,coach:vCoach,clean:vClean,commercial:vCommercial,playbooks:vPlaybooks,setup:vSetup}[S.tab]||vToday;
   const needsData=!["playbooks","setup"].includes(S.tab)||S.tab==="setup";
   let html=""; if(S.err) html+=`<div class="err"><b>Couldn't reach Follow Up Boss.</b> ${esc(S.err)}</div>`;
-  if(!S.leads.length&&!["playbooks","clean","coach"].includes(S.tab)){ html+=`<div class="card empty"><h3>Connect to your Follow Up Boss</h3><p>This page reads your real leads through Composio. Nothing is stored here.</p><button class="btn" id="startLoad" ${S.loading?"disabled":""}>${S.loading?"Loading…":"Load FUB leads"}</button></div>`; m.innerHTML=html; const b=$("#startLoad"); if(b) b.onclick=()=>loadAll(); return; }
+  if(!S.leads.length&&!["playbooks","clean","coach","commercial"].includes(S.tab)){ html+=`<div class="card empty"><h3>Connect to your Follow Up Boss</h3><p>This page reads your real leads through Composio. Nothing is stored here.</p><button class="btn" id="startLoad" ${S.loading?"disabled":""}>${S.loading?"Loading…":"Load FUB leads"}</button></div>`; m.innerHTML=html; const b=$("#startLoad"); if(b) b.onclick=()=>loadAll(); return; }
   m.innerHTML=html+fn(); bind(); window.scrollTo(0,sy);
 }
 
@@ -367,6 +369,10 @@ function commClass(l){
   return "Nurture";
 }
 const COMM_ORDER=["Priority outreach","Contactable, needs decision-maker","Nurture","Additional research required","Excluded"];
+const COMM_URL="https://claude.ai/artifact/XhhuRU4vR4hAQTDPBBYvNQ#workflows";
+function vCommercial(){
+  return `<div class="card"><h3>Commercial workflows</h3><p>Office for rent, office for sale and investor outreach run from the Commercial Intelligence workflows board: compliance gate, outreach classes, weekly rotation and roles.</p><p><a class="btn" href="${COMM_URL}" target="_blank" rel="noopener">Open Commercial workflows ↗</a></p><p class="sub">Opens in a new tab. CoStar-sourced leads are left out of this dashboard${S.skipped?" ("+S.skipped+" skipped in this load)":""}.</p></div>`+(S.leads.length?commercialDesk():"");
+}
 function commercialDesk(){
   const L=S.leads.filter(l=>["investor","rent","osale"].includes(l.type));
   const by={};COMM_ORDER.forEach(c=>by[c]=[]);L.forEach(l=>by[commClass(l)].push(l));
