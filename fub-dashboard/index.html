@@ -117,7 +117,7 @@ const TYPES = {
   osale:{name:"Office For Sale",short:"Office Sale"},
   other:{name:"Unsorted",short:"Unsorted"}
 };
-const S = {leads:[], total:0, next:null, stages:[], smart:[], plans:[], loading:false, loadedAt:null, err:null, tab:"today", f:{type:"all",heat:"all",q:"",stage:"all",source:"all"}, pb:"buyer", imp:{rows:[],hdr:[],fn:""}, sel:new Set(), mcp:null, sample:null, dl:null};
+const S = {coachSel:"pipeline-review",coachLead:"",coachText:"",leads:[], total:0, next:null, stages:[], smart:[], plans:[], loading:false, loadedAt:null, err:null, tab:"today", f:{type:"all",heat:"all",q:"",stage:"all",source:"all"}, pb:"buyer", imp:{rows:[],hdr:[],fn:""}, sel:new Set(), mcp:null, sample:null, dl:null};
 
 /* ---------- helpers ---------- */
 const $ = s=>document.querySelector(s);
@@ -252,7 +252,7 @@ function nextAction(l){
 }
 
 /* ---------- header / tabs ---------- */
-const TABS=[["today","Today"],["leads","Leads"],["pipeline","Pipeline & Sources"],["enrich","Enrich"],["clean","Import & Clean"],["playbooks","Playbooks"],["setup","FUB Setup"]];
+const TABS=[["today","Today"],["leads","Leads"],["pipeline","Pipeline & Sources"],["enrich","Enrich"],["coach","Sales Skills"],["clean","Import & Clean"],["playbooks","Playbooks"],["setup","FUB Setup"]];
 function renderTabs(){ $("#tabs").innerHTML=TABS.map(([k,n])=>`<button data-t="${k}" class="${S.tab===k?"on":""}">${n}</button>`).join(""); $("#tabs").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.t)); }
 function go(t){ S.tab=t; try{ location.hash=t }catch(e){} renderTabs(); renderBody(); window.scrollTo(0,0); }
 function renderHeader(){
@@ -261,10 +261,10 @@ function renderHeader(){
 }
 function renderBody(){
   const m=$("#main"); const sy=window.scrollY;
-  const fn={today:vToday,leads:vLeads,pipeline:vPipeline,enrich:vEnrich,clean:vClean,playbooks:vPlaybooks,setup:vSetup}[S.tab]||vToday;
+  const fn={today:vToday,leads:vLeads,pipeline:vPipeline,enrich:vEnrich,coach:vCoach,clean:vClean,playbooks:vPlaybooks,setup:vSetup}[S.tab]||vToday;
   const needsData=!["playbooks","setup"].includes(S.tab)||S.tab==="setup";
   let html=""; if(S.err) html+=`<div class="err"><b>Couldn't reach Follow Up Boss.</b> ${esc(S.err)}</div>`;
-  if(!S.leads.length&&!["playbooks","clean"].includes(S.tab)){ html+=`<div class="card empty"><h3>Connect to your Follow Up Boss</h3><p>This page reads your real leads through Composio. Nothing is stored here.</p><button class="btn" id="startLoad" ${S.loading?"disabled":""}>${S.loading?"Loading…":"Load FUB leads"}</button></div>`; m.innerHTML=html; const b=$("#startLoad"); if(b) b.onclick=()=>loadAll(); return; }
+  if(!S.leads.length&&!["playbooks","clean","coach"].includes(S.tab)){ html+=`<div class="card empty"><h3>Connect to your Follow Up Boss</h3><p>This page reads your real leads through Composio. Nothing is stored here.</p><button class="btn" id="startLoad" ${S.loading?"disabled":""}>${S.loading?"Loading…":"Load FUB leads"}</button></div>`; m.innerHTML=html; const b=$("#startLoad"); if(b) b.onclick=()=>loadAll(); return; }
   m.innerHTML=html+fn(); bind(); window.scrollTo(0,sy);
 }
 
@@ -386,7 +386,7 @@ function openLead(id){
   <div class="acts">${l.phone?`<a class="btn" href="tel:+1${l.phone}">Call ${esc(fmtPhone(l.phone))}</a><button class="btn sec" data-copy="${esc(fmtPhone(l.phone))}">Copy number</button>`:""}${l.email?`<button class="btn sec" data-copy="${esc(l.email)}">Copy email</button>`:""}<a class="btn sec" href="https://app.followupboss.com/2/people/view/${l.id}" target="_blank" rel="noopener">Open in FUB</a></div>
   <dl class="kv"><dt>Stage</dt><dd>${esc(l.stage||"—")}</dd><dt>Source</dt><dd>${esc(l.source||"—")}</dd><dt>Assigned</dt><dd>${esc(l.assignedTo||"—")}</dd><dt>Created</dt><dd>${ago(l.created)}</dd><dt>Last activity</dt><dd>${ago(l.lastActivity)}</dd><dt>Next task</dt><dd>${l.nextTask?ago(l.nextTask):"none"}</dd><dt>Budget</dt><dd>${fmt$(l.price)}</dd><dt>Touches</dt><dd>${num(l.callsOutgoing)} calls out · ${num(l.textsSent)} texts out / ${num(l.textsReceived)} in · ${num(l.emailsSent)} emails out / ${num(l.emailsReceived)} in</dd><dt>Web</dt><dd>${num(l.websiteVisits)} visits · ${num(l.propertiesViewed)} viewed · ${num(l.propertiesSaved)} saved</dd><dt>Tags</dt><dd>${l.tags.length?chipTags(l,20):"none"}</dd><dt>Email</dt><dd>${esc(l.email||"—")}${l.emailBad?' <span class="chip red">invalid</span>':""}</dd></dl>
   ${l.lastCommunication&&l.lastCommunication.content?`<h3>Last message (${esc(l.lastCommunication.direction||"")}, ${ago(l.lastCommunication.date)})</h3><pre class="msg">${esc(String(l.lastCommunication.content).slice(0,500))}</pre>`:""}
-  <h3>Why this score</h3><p>${l.reasons.length?l.reasons.map(r=>`<span class="chip ${r[0]==="-"?"red":"gold"}">${esc(r)}</span>`).join(""):"No signals yet."}</p>
+  ${gaugeHTML(l)}<div class="acts"><button class="btn sec sm" id="dCoach">Coach this lead (call prep, debrief, objections)</button></div><h3>Why this score</h3><p>${l.reasons.length?l.reasons.map(r=>`<span class="chip ${r[0]==="-"?"red":"gold"}">${esc(r)}</span>`).join(""):"No signals yet."}</p>
   <h3>Online presence</h3>${(s.company||s.title||s.location||s.bio||s.linkedIn)?`<dl class="kv"><dt>Title</dt><dd>${esc(s.title||"—")}</dd><dt>Company</dt><dd>${esc(s.company||"—")}</dd><dt>Location</dt><dd>${esc(s.location||"—")}</dd><dt>Bio</dt><dd>${esc(String(s.bio||"—").slice(0,300))}</dd></dl>`:`<p class="sub">FUB has no profile data for this lead.</p>`}
   <div class="acts">${links}</div>
   <button class="btn" id="askC">Ask Claude: profile + opener + call prep</button><div id="askOut"></div>
@@ -394,7 +394,7 @@ function openLead(id){
   <div class="acts"><button class="btn sec" id="wContacted">Mark contacted</button><input type="text" id="wTag" placeholder="Add tag, e.g. hot" style="flex:1;min-width:120px"><button class="btn sec" id="wTagBtn">Add tag</button></div><p class="sub">Marking contacted pauses any running action plan. Every change asks you to confirm first.</p>`;
   $("#scrim").classList.add("open"); d.classList.add("open");
   $("#dClose").onclick=closeDrawer; d.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(b.dataset.copy));
-  $("#askC").onclick=()=>askClaude(l);
+  $("#askC").onclick=()=>askClaude(l); $("#dCoach").onclick=()=>{S.coachLead=String(l.id);S.coachSel="call-preparation";closeDrawer();go("coach")};
   $("#wContacted").onclick=async()=>{ if(!await confirmBox("Mark contacted?",`Set <b>${esc(l.name)}</b> as contacted in Follow Up Boss. This pauses their action plans.`,"Mark contacted")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,contacted:true}); l.contacted=1; Object.assign(l,prep(l)); toast("Marked contacted"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
   $("#wTagBtn").onclick=async()=>{ const t=$("#wTag").value.trim(); if(!t) return; if(!await confirmBox("Add tag?",`Add tag <b>${esc(t)}</b> to ${esc(l.name)}. Existing tags are kept.`,"Add tag")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,tags:[t],mergeTags:true}); l.tags=l.tags.concat(t); Object.assign(l,prep(l)); toast("Tag added"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
 }
@@ -491,6 +491,7 @@ function bind(){
   const pa=$("#impParse"); if(pa) pa.onclick=runParse;
   const sm=$("#impSample"); if(sm) sm.onclick=()=>{ $("#impText").value="first name,last name,email,phone,source,tags\njane,DOE,Jane.Doe@Gmail.com,416 555 0142,Open House,Buyer;Condo\nJOHN,smith,john@@bad,905-555-0188,CoStar,Commercial\nAli,Khan,,(647) 555 0110,Facebook,Office for rent\njane,doe,jane.doe@gmail.com,4165550142,Open House,Buyer\nTest,Person,,,Website,"; runParse(); };
   renderImport();
+  if(S.tab==="coach") bindCoach();
 }
 function runParse(){ const t=$("#impText").value; S.imp.raw=t; const rows=parseCSV(t); if(rows.length<2){ toast("Need a header row and at least one lead"); return; } S.imp.rows=cleanRows(rows); renderImport(); }
 $("#refresh").onclick=()=>loadAll();
@@ -571,6 +572,125 @@ const SMART_RECS=[
  ["🚫 Do Not Contact","Tag contains DNC / Do not call / Stop all contact / Wrong phone number. Exclude from every action plan."],
  ["🏢 Office Rent / Office Sale / Investor / Buyer / Seller","One list per type using the tag standard below, so each follows its own playbook."]];
 const TAG_STD=[["Lead type",["Buyer","Seller","Investor","Office for rent","Office for sale"]],["Temperature",["Hot","Warm","Cold","Try again"]],["Progress",["Spoken","Needs captured","Criteria captured","Appointment set","Showing booked","Tour booked","Consult held"]],["Safety",["DNC","Do not call","Wrong phone number","Needs Cleanup"]]];
+
+/* ---------- Sales Skills (adapted from MIT-licensed open-source skill sets) ---------- */
+function gauge(l){
+  const tags=l.tags.join(" ").toLowerCase(), dAct=ageMin(l.lastActivity)/1440, dNew=ageMin(l.created)/1440;
+  const inbound=num(l.textsReceived)+num(l.emailsReceived)+num(l.callsIncoming), outbound=num(l.callsOutgoing)+num(l.textsSent)+num(l.emailsSent);
+  const rec=dAct<1?100:dAct<3?80:dAct<7?60:dAct<14?35:dAct<30?15:0;
+  const prog=(/appointment|consult|showing|offer|contract|active/i.test(l.stage||"")||/spoken|appointment|showing|tour/.test(tags))?100:num(l.contacted)?60:outbound>0?30:(dNew<2?40:10);
+  const depth=Math.min(100,inbound*25+Math.min(outbound,10)*4);
+  const reach=[l.phone&&!l.phoneBad,l.email&&!l.emailBad,num(l.price)>0,!!(l.social&&(l.social.linkedIn||l.social.company))].filter(Boolean).length*25;
+  const q=[["Need known",l.type!=="other"||num(l.propertiesViewed)>0],["Budget on file",num(l.price)>0],["Has spoken with us",inbound>0||/spoken/.test(tags)||num(l.contacted)>0],["Next step set",!!l.nextTask||/appointment|showing|tour/.test(tags)]];
+  const qual=q.filter(x=>x[1]).length*25;
+  const health=Math.round(.25*prog+.25*rec+.20*depth+.15*reach+.15*qual);
+  const web=num(l.websiteVisits)>=5?100:num(l.websiteVisits)>=3?75:num(l.websiteVisits)>=1?40:0;
+  const content=num(l.propertiesViewed)>=6?100:num(l.propertiesViewed)>=3?70:num(l.propertiesViewed)>=1?35:0;
+  const saved=num(l.propertiesSaved)>=3?100:num(l.propertiesSaved)>=1?70:0;
+  const talk=Math.min(100,(num(l.contacted)?60:0)+(/spoken|appointment|showing|tour/.test(tags)?40:0)+(num(l.callsIncoming)?30:0));
+  const reply=num(l.textsReceived)+num(l.emailsReceived)>=3?100:num(l.textsReceived)+num(l.emailsReceived)>=1?60:0;
+  const intent=Math.round(.2*web+.2*content+.2*saved+.2*talk+.2*reply);
+  const quad=health>=50&&intent>=50?["Strong","Accelerate: book the next step now."]:intent>=50?["Re-engage","Interested but going quiet: reach out with something specific to what they viewed."]:health>=50?["Unblock","Engaged but no buying signal yet: find out what is in the way."]:["Deprioritize","Low signal on both: nurture, don't chase. Revisit in 30 days."];
+  return {health,intent,quad,q,parts:{rec,prog,depth,reach,qual,web,content,saved,talk,reply}};
+}
+function gaugeHTML(l){
+  const g=gauge(l);
+  return `<h3>Deal gauge</h3><div class="grid kpis"><div class="card kpi"><b>${g.health}</b><span>Health /100</span></div><div class="card kpi gold"><b>${g.intent}</b><span>Buyer intent /100</span></div></div><p><span class="pill ${g.quad[0]==="Strong"?"ok":g.quad[0]==="Deprioritize"?"cold":"warm"}">${g.quad[0]}</span> ${esc(g.quad[1])}</p><p>${g.q.map(x=>`<span class="chip ${x[1]?"gold":"red"}">${x[1]?"✓":"✗"} ${esc(x[0])}</span>`).join("")}</p><p class="sub">Estimated from FUB activity counts, not a verdict. Outbound or CoStar leads read low on intent by design; trust Health and Next move for those. Trend starts once a prior score is saved.</p>`;
+}
+function reviewRows(){
+  const act=S.leads.filter(l=>!l.dnc&&!/trash|closed|past client|archive/i.test(l.stage||""));
+  return act.map(l=>{
+    const flags=[]; const now=Date.now(); const d=ageMin(l.lastActivity)/1440; const lc=l.lastCommunication;
+    const twoWayDays=lc?ageMin(lc.date)/1440:ageMin(l.created)/1440, ageDays=ageMin(l.created)/1440;
+    if(!l.nextTask) flags.push(["No next step","Critical"]); else if(new Date(l.nextTask)<now-864e5) flags.push(["Task overdue 1d+","High"]);
+    if(num(l.contacted)&&d>10) flags.push(["Ghost: contacted, silent 10d+","High"]);
+    if(!num(l.contacted)&&!num(l.callsOutgoing)&&ageDays>7) flags.push(["Never touched, 7d+","High"]);
+    if(/^lead$/i.test(l.stage||"")&&ageDays>30) flags.push(["Aging in New Lead 30d+","High"]);
+    if(!(l.phone&&!l.phoneBad)||!(l.email&&!l.emailBad)) flags.push(["Single-threaded (one contact method)","Medium"]);
+    if(!l.source||/unspecified/i.test(l.source)) flags.push(["Missing source","Medium"]);
+    const zc=[twoWayDays>21,/^lead$/i.test(l.stage||"")&&ageDays>60,!l.nextTask,num(l.contacted)>0&&d>10].filter(Boolean).length;
+    return {l,flags,zombie:zc>=2,zc};
+  }).filter(r=>r.flags.length);
+}
+const SEV={Critical:0,High:1,Medium:2};
+function vPipeReview(){
+  const rows=reviewRows(), zom=rows.filter(r=>r.zombie).sort((a,b)=>b.zc-a.zc);
+  const c=s=>rows.filter(r=>r.flags.some(f=>f[1]===s)).length;
+  let h=`<div class="grid kpis"><div class="card kpi hot"><b>${c("Critical")}</b><span>No next step</span></div><div class="card kpi gold"><b>${c("High")}</b><span>High-risk leads</span></div><div class="card kpi"><b>${zom.length}</b><span>Zombie leads</span></div></div>
+  <div class="note"><b>Zombie rule:</b> a lead is a zombie when two or more apply: no two-way contact in 21+ days, still in "Lead" after 60+ days, no next task, contacted but silent 10+ days. For each zombie, pick one this week: <b>Resurrect</b> (a live call, reconfirm need and timing, set a dated next step), <b>Nurture</b> (move to a long-term plan, remove from daily calls), or <b>Close out</b> (tag and stop chasing).</div>
+  <h3>Zombie leads — decide this week</h3>`;
+  h+=zom.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Type</th><th>Stage</th><th>Last activity</th><th>Why</th></tr></thead><tbody>${zom.slice(0,25).map(r=>`<tr class="row" data-id="${r.l.id}"><td><b>${esc(r.l.name)}</b></td><td>${esc(TYPES[r.l.type].short)}</td><td>${esc(r.l.stage||"—")}</td><td>${ago(r.l.lastActivity)}</td><td>${r.flags.map(f=>`<span class="chip ${f[1]==="Critical"?"red":""}">${esc(f[0])}</span>`).join("")}</td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">No zombies in the loaded leads.</div>`;
+  h+=`<h3 style="margin-top:16px">Risk flags — worst first</h3>`+(rows.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Worst flag</th><th>All flags</th><th>Next move</th></tr></thead><tbody>${rows.slice().sort((a,b)=>Math.min(...a.flags.map(f=>SEV[f[1]]))-Math.min(...b.flags.map(f=>SEV[f[1]]))||b.l.score-a.l.score).slice(0,40).map(r=>{const w=r.flags.slice().sort((a,b)=>SEV[a[1]]-SEV[b[1]])[0];return `<tr class="row" data-id="${r.l.id}"><td><b>${esc(r.l.name)}</b></td><td><span class="pill ${w[1]==="Critical"?"hot":w[1]==="High"?"warm":"cold"}">${esc(w[1])}</span></td><td>${r.flags.map(f=>`<span class="chip">${esc(f[0])}</span>`).join("")}</td><td>${esc(nextAction(r.l))}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="card empty">Clean.</div>`);
+  h+=`<h3 style="margin-top:16px">Questions for a stalled lead</h3><ul><li>What has changed since we last spoke: timing, budget, or another agent?</li><li>What would need to be true for you to take the next step this month?</li><li>Who else is part of this decision (partner, lender, business partner)?</li><li>If we paused, what would you want me to do and when should I check back?</li></ul>`;
+  return h;
+}
+function weekStats(from,to){
+  const L=S.leads.filter(l=>{const a=ageMin(l.created)/1440;return a>=from&&a<to});
+  const touched=l=>num(l.contacted)||num(l.callsOutgoing);
+  return {n:L.length,reached:L.length?Math.round(L.filter(touched).length/L.length*100):0,untouched:L.filter(l=>!touched(l)).length,replied:L.filter(l=>num(l.textsReceived)||num(l.emailsReceived)).length,hot:L.filter(l=>l.heat==="hot").length,avg:L.length?Math.round(L.reduce((a,l)=>a+l.score,0)/L.length):0,calls:L.reduce((a,l)=>a+num(l.callsOutgoing),0),L};
+}
+function weeklyData(){
+  const a=weekStats(0,7),b=weekStats(7,14); const oldest=S.leads.length?Math.max(...S.leads.map(l=>ageMin(l.created)/1440)):0;
+  const src={};a.L.forEach(l=>src[l.source||"—"]=(src[l.source||"—"]||0)+1);
+  return {a,b,partial:oldest<14,oldest:Math.round(oldest),src:Object.entries(src).sort((x,y)=>y[1]-x[1]).slice(0,4)};
+}
+function vWeekly(){
+  const w=weeklyData(), a=w.a, b=w.b; const row=(n,x,y,suf)=>{const d=x-y;return `<tr><td><b>${n}</b></td><td>${x}${suf||""}</td><td>${y}${suf||""}</td><td style="color:${d>0?"var(--ok)":d<0?"var(--hot)":"var(--mute)"}">${d>0?"+":""}${d}${suf||""}</td></tr>`};
+  let h=w.partial?`<div class="err">Only the newest ${S.leads.length} leads are loaded, reaching back ${w.oldest} days. Last week's numbers are incomplete. Press <b>Load 200 more</b> on the Leads tab first.</div>`:"";
+  h+=`<div class="wrap"><table><thead><tr><th>Metric</th><th>Last 7 days</th><th>Prior 7 days</th><th>Change</th></tr></thead><tbody>${row("New leads",a.n,b.n)}${row("Reached (call or conversation)",a.reached,b.reached,"%")}${row("Never touched",a.untouched,b.untouched)}${row("Replied by text or email",a.replied,b.replied)}${row("Hot leads",a.hot,b.hot)}${row("Outbound calls logged",a.calls,b.calls)}${row("Average lead score",a.avg,b.avg)}</tbody></table></div>
+  <p class="sub">Top sources this week: ${w.src.map(s=>esc(s[0])+" ("+s[1]+")").join(", ")||"none"}.</p>
+  <button class="btn" id="wkGo">Write the readout (Claude)</button><div id="wkOut"></div>`;
+  return h;
+}
+const HOUSE=`Context: Team Sapphire (Mahesh Khatri, Broker of Record; Rakhee Khatri, Sales Representative; Sapphire Real Estate Inc., Brokerage), Greater Toronto Area. Voice: warm, plain, people-before-properties, never pushy. Rules: use only facts given below; mark any guess as a guess; never invent stats, awards or credentials (cleared proof points only: 17+ years in the GTA, $400M+ closed, hundreds of families helped); never name competitor portals; never promise a rate, approval, price or outcome; respect CASL consent and Do Not Call; Canadian spelling.`;
+const COACH=[
+ {id:"pipeline-review",name:"Pipeline review",repo:"TheCraigHewitt/sales-skills",live:true,does:"Finds zombie leads and risk flags in your loaded FUB leads and gives each a decide-this-week action."},
+ {id:"weekly-report",name:"Weekly report",repo:"sidchaudhary/gtm-skills",live:true,does:"Compares the last 7 days with the 7 before, flags material changes, and drafts a readout."},
+ {id:"opportunity-scoring",name:"Deal gauge (opportunity scoring)",repo:"sidchaudhary/gtm-skills",live:true,does:"Scores any lead on Health and Buyer Intent with a quadrant and next move. Open any lead to see it."},
+ {id:"discovery-call",name:"Discovery call plan",repo:"TheCraigHewitt/sales-skills",ctx:"Anything you already know, who is on the call, how long you have",task:`Build a discovery call plan. Structure: Opening (2-3 min), Rapport (2-3), Situation questions (5-7), Pain discovery (8-12), Impact quantification (3-5), Vision and priority (3-5), Next steps (3-5). Diagnose, do not pitch; the agent talks under 30% of the time. Pain must reach a real consequence (money, time, risk), not a feature wish. Then give a PACT qualification table: Pain, Authority, Consequence, Timeline, each scored 1-3 (8+ qualified, under 6 probably not ready), with the red flag to listen for in each. End with how to handle two likely deflections and a no-show protocol (5 minutes late, 15 minutes late).`},
+ {id:"call-preparation",name:"Call preparation",repo:"sidchaudhary/gtm-skills",ctx:"Goal of the call, anything recent that happened",task:`Write a one-page pre-call brief: who they are and what we actually know (separate known from assumed), the goal of this call and the one next step to ask for, three sharp questions, the two objections most likely to come up with a short ACRC reply for each, and one thing to personalize the opener with. If an input needed for a good brief is missing, list it as an assumption the agent can correct, not a blocker.`},
+ {id:"call-notes",name:"Call notes",repo:"sidchaudhary/gtm-skills",needsNotes:true,save:true,ctx:"Paste your raw call notes or transcript",task:`Turn the raw notes into: 1) Deal signals: 3-5 bullets, quote the lead directly, only things that signal forward motion. 2) Objections raised: each with an exact quote and status Resolved / Partially resolved / Unresolved. 3) Pain points confirmed, in the lead's own words (repeated pain = priority). 4) Stakeholder map: everyone mentioned, role in the decision, marked confirmed or asserted. 5) One recommended next action with a deadline that references something they said. Quote only what appears in the notes.`},
+ {id:"call-debrief",name:"Call debrief",repo:"TheCraigHewitt/sales-skills",needsNotes:true,save:true,ctx:"What happened on the call, what you planned, how it felt",task:`Debrief the call. Give: summary in 3 lines; plan vs reality; key takeaways; engagement score out of 30 (pain clarity, authority confirmed, urgency/timeline, champion strength, next-step commitment, overall engagement, each /5, with the evidence); buying signals and red flags with the exact language; action items with owners and dates; a short post-call text and email in the voice described; recommended Follow Up Boss updates (stage, tags, task, note); one coaching note for the agent. If the call went badly, say plainly whether the lead is dead and what the break-up message should be.`},
+ {id:"objection-handling",name:"Objection coach",repo:"TheCraigHewitt/sales-skills",needsNotes:true,ctx:"Type the exact objection you heard",task:`Answer the objection with the ACRC framework: Acknowledge (show you heard them, do not counter yet), Clarify (ask one question to find the real objection), Respond (evidence, reframe or proof), Confirm (check it landed). Give a live phone version (3 sentences max, plain speech) and a text/email version, name the objection category (price/commission, timing, competition/another agent, authority, trust), and add the single best Clarify question and a line for the silence technique. Never pressure or mislead.`},
+ {id:"negotiation",name:"Negotiation plan",repo:"TheCraigHewitt/sales-skills",needsNotes:true,ctx:"What is being negotiated (commission, price, terms, timeline) and what each side wants",task:`Build a negotiation plan: our BATNA and theirs; what we must not do (negotiate against ourselves by conceding before they ask); concession tiers: easy gives (low cost to us, high value to them), medium gives, hard gives, and red lines, each with what we ask for in return; sequence concessions so each one is smaller and harder than the last; options that change structure instead of price (timing, scope, services, flexibility); and 3 exact phrases to use. Be truthful throughout: do not fake approvals or invent competing offers. Fiduciary and brokerage duties come first.`},
+ {id:"proposal-pricing",name:"Proposal builder",repo:"TheCraigHewitt/sales-skills",needsNotes:true,ctx:"Which proposal (listing, buyer representation, commercial lease/sale/mortgage) and what the client told you matters",task:`Draft a 3-5 page proposal outline with real copy: Executive summary (half page), The problem in their words, The solution and how we work, Proof (cleared proof points only), Pricing (use [fee] placeholders and explain the value and options, never invent numbers), Next steps (one clear action and the booking link text "Book a 20-minute call"). Add a visual-design checklist and what to leave out. Keep it consultative and free of pressure.`},
+ {id:"referral-intro",name:"Referral ask",repo:"TheCraigHewitt/sales-skills",ctx:"Who you are asking (past client, partner, friend), the win you share, who you would like to meet",task:`Write a referral ask using the forwardable email method: (1) the short ask to the referrer with a concrete reason and a blurb they can forward as is, (2) the follow-up after the intro is made, (3) an in-person version, (4) a LinkedIn DM version (never use LinkedIn's built-in Request an Introduction). Also say if this is a bad moment to ask. Keep it low-pressure and thank them first.`},
+ {id:"win-loss-analysis",name:"Win / loss review",repo:"TheCraigHewitt/sales-skills",needsNotes:true,ctx:"Describe the deal, what happened, and what the lead said",task:`Analyze this deal. Classify the outcome (competitive loss to another agent/brokerage, no decision, status quo, timing, price/commission, champion left, wrong fit, our execution, compliance/financing blocker), reconstruct the timeline and key moments, state the real reason versus the stated reason, extract what to repeat (if won) or change (if lost), and write 3 short interview questions to ask the lead for honest feedback.`},
+ {id:"account-plan",name:"Account plan (investors & commercial)",repo:"sidchaudhary/gtm-skills",needsNotes:true,ctx:"What you know about the owner, property, financing and other people involved",task:`Build an account engagement plan: overview (account, stage, health, value, threading depth), the buying committee by role (decision-maker, influencer, financier, advisor) with what we know vs assume, gaps and how to reach them, and a 90-day plan week by week (who, channel, message angle, desired outcome). No scraping or mass outreach; every action is a personal, consented touch.`}
+];
+function leadFacts(l){const s=l.social||{};return `Name: ${l.name}\nType: ${TYPES[l.type].name}\nStage: ${l.stage||"?"}\nSource: ${l.source||"?"}\nTags: ${l.tags.join(", ")||"none"}\nBudget: ${l.price||"unknown"}\nWebsite visits: ${num(l.websiteVisits)}; properties viewed: ${num(l.propertiesViewed)}; saved: ${num(l.propertiesSaved)}\nCalls out: ${num(l.callsOutgoing)}; texts in: ${num(l.textsReceived)}; emails in: ${num(l.emailsReceived)}\nLast activity: ${ago(l.lastActivity)}; created: ${ago(l.created)}\nLast message: ${l.lastCommunication&&l.lastCommunication.content?String(l.lastCommunication.content).slice(0,300):"none"}\nFUB profile: title=${s.title||""}; company=${s.company||""}; location=${s.location||""}`;}
+function vCoach(){
+  const sel=COACH.find(c=>c.id===S.coachSel)||COACH[0];
+  let h=`<div class="note"><b>Built on open-source sales skills.</b> These 13 skills come from two MIT-licensed collections: <a href="https://github.com/TheCraigHewitt/sales-skills" target="_blank" rel="noopener">TheCraigHewitt/sales-skills</a> and <a href="https://github.com/sidchaudhary/gtm-skills" target="_blank" rel="noopener">sidchaudhary/gtm-skills</a>. They were adapted here for Greater Toronto real estate, Team Sapphire's voice and Canadian consent rules (CASL, DNC). Three run on your live FUB leads; the rest are Claude coaching tools. Nothing is sent to anyone or written to FUB without your confirmation.</div>
+  <div class="pb-tabs">${COACH.map(c=>`<button data-coach="${c.id}" class="${c.id===sel.id?"on":""}">${esc(c.name)}${c.live?" ●":""}</button>`).join("")}</div>
+  <div class="card"><h3>${esc(sel.name)}</h3><p class="sub">${esc(sel.live?sel.does:"Claude coaching tool.")} Source skill: <b>${esc(sel.id)}</b> in ${esc(sel.repo)}${sel.live?" · live data ●":""}.</p>`;
+  if(sel.id==="pipeline-review") h+=S.leads.length?vPipeReview():`<div class="empty">Load FUB leads first.</div>`;
+  else if(sel.id==="weekly-report") h+=S.leads.length?vWeekly():`<div class="empty">Load FUB leads first.</div>`;
+  else if(sel.id==="opportunity-scoring") h+=`<p>The gauge scores Health (progression, recency, two-way engagement, reachability, qualification) and Buyer Intent (site visits, listings viewed and saved, conversations, replies) from your FUB activity, then places the lead in one of four quadrants: Strong, Re-engage, Unblock, Deprioritize. Pick a lead to see it.</p>${S.leads.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Health</th><th>Intent</th><th>Quadrant</th></tr></thead><tbody>${S.leads.slice().sort((a,b)=>b.score-a.score).slice(0,25).map(l=>{const g=gauge(l);return `<tr class="row" data-id="${l.id}"><td><b>${esc(l.name)}</b></td><td>${g.health}</td><td>${g.intent}</td><td>${esc(g.quad[0])}</td></tr>`}).join("")}</tbody></table></div>`:`<div class="empty">Load FUB leads first.</div>`}`;
+  else {
+    const opts=S.leads.slice().sort((a,b)=>b.score-a.score).slice(0,80).map(l=>`<option value="${l.id}" ${S.coachLead==l.id?"selected":""}>${esc(l.name)} · ${l.score}</option>`).join("");
+    h+=`<div class="filters"><label>Lead <select id="cLead"><option value="">— none —</option>${opts}</select></label></div><label class="sub">${esc(sel.ctx)}</label><textarea id="cText" placeholder="${esc(sel.ctx)}" style="min-height:110px">${esc(S.coachText||"")}</textarea><div class="filters"><button class="btn" id="cRun">Run: ${esc(sel.name)}</button>${sel.save?'<button class="btn sec" id="cSave" disabled>Save as FUB note</button>':""}</div><div id="cOut"></div>`;
+  }
+  return h+`</div>`;
+}
+function bindCoach(){
+  document.querySelectorAll("[data-coach]").forEach(b=>b.onclick=()=>{S.coachSel=b.dataset.coach;renderBody()});
+  const sel=COACH.find(c=>c.id===S.coachSel)||COACH[0];
+  const lead=()=>S.leads.find(l=>l.id==($("#cLead")&&$("#cLead").value));
+  const cl=$("#cLead"); if(cl) cl.onchange=()=>{S.coachLead=cl.value};
+  const ct=$("#cText"); if(ct) ct.oninput=()=>{S.coachText=ct.value};
+  const wk=$("#wkGo"); if(wk) wk.onclick=async()=>{ if(!S.sample){toast("Claude isn't available in this view");return} const w=weeklyData(); const pk=x=>({new_leads:x.n,reached_pct:x.reached,never_touched:x.untouched,replied:x.replied,hot:x.hot,calls:x.calls,avg_score:x.avg});
+    $("#wkOut").innerHTML='<p>Writing…</p>'; try{ const r=await S.sample(`${HOUSE}\n\nWrite a weekly sales readout from these numbers for the inside-sales team. Format: Verdict (one short paragraph); Scorecard (table: metric, this week, prior week, change, read); What changed (3-5 material changes, each with its likely driver marked confirmed or hypothesis); What did not move; Next actions (up to 3, with owner and how it will be measured; fewer is fine if the week supports fewer). Do not invent causes.\nData is from the newest ${S.leads.length} leads in Follow Up Boss${w.partial?" and is INCOMPLETE for last week ("+w.oldest+" days of history)":""}.\nThis week: ${JSON.stringify(pk(w.a))}\nPrior week: ${JSON.stringify(pk(w.b))}\nTop sources: ${JSON.stringify(w.src)}`,{modelTier:"default"}); $("#wkOut").innerHTML=`<pre class="msg">${esc(r.text)}</pre><button class="btn sec sm" id="wkCp">Copy</button>`; $("#wkCp").onclick=()=>copy(r.text);}catch(e){$("#wkOut").innerHTML=`<div class="err">${esc(e&&e.code==="not_granted"?"Claude access wasn't allowed.":"Couldn't reach Claude.")}</div>`;} };
+  const run=$("#cRun"); if(run) run.onclick=async()=>{
+    if(!S.sample){toast("Claude isn't available in this view");return}
+    const l=lead(), text=($("#cText").value||"").trim();
+    if(sel.needsNotes&&!text&&!l){toast("Add a lead or some notes first");return}
+    const out=$("#cOut"); out.innerHTML='<p><span class="spin" style="border-color:#0B254533;border-top-color:#0B2545"></span> Working…</p>';
+    const prompt=`${HOUSE}\n\nSkill: ${sel.name} (adapted from ${sel.repo}, skill "${sel.id}", MIT licence).\n\nTask: ${sel.task}\n\nLEAD FACTS:\n${l?leadFacts(l):"(no lead selected)"}\n\nAGENT INPUT:\n${text||"(none)"}\n\nIf something essential is missing, state it as a numbered assumption (max 3) and proceed. Keep it scannable: short sentences, tables where the task asks for them.`;
+    try{ const r=await S.sample(prompt,{modelTier:"default"}); S.lastOut=r.text; out.innerHTML=`<pre class="msg">${esc(r.text)}</pre><button class="btn sec sm" id="cCp">Copy</button>`; $("#cCp").onclick=()=>copy(r.text); const sv=$("#cSave"); if(sv) sv.disabled=!l; }
+    catch(e){ out.innerHTML=`<div class="err">${esc(e&&e.code==="not_granted"?"Claude access wasn't allowed for this page.":"Couldn't reach Claude. "+(e&&e.message||""))}</div>`; } };
+  const sv=$("#cSave"); if(sv) sv.onclick=async()=>{ const l=lead(); if(!l||!S.lastOut) return; if(!await confirmBox("Save note to FUB?",`Attach this ${esc(sel.name.toLowerCase())} as a note on <b>${esc(l.name)}</b> in Follow Up Boss. It is a record only; nothing is sent to the lead.`,"Save note")) return; try{ await fub("FOLLOW_UP_BOSS_CREATE_NOTE",{personId:l.id,subject:sel.name+" · "+new Date().toISOString().slice(0,10),body:S.lastOut.slice(0,9000)}); toast("Note saved in FUB"); }catch(e){ toast("Failed: "+errMsg(e)); } };
+}
 
 /* ---------- boot ---------- */
 (async function(){
