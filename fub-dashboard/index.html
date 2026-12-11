@@ -179,12 +179,13 @@ async function loadAll(more){
     }
     const target=S.leads.length+200; let lim=S.lim||25;
     for(let i=0;i<40&&S.leads.length<target;i++){
-      const args={limit:lim,sort:"-created",fields:FIELDS}; if(S.next) args.next=S.next;
+      const args={limit:lim,sort:"-created",fields:FIELDS,offset:S.leads.length};
       let d; try{ d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",args); }
       catch(e){ if(/too large/i.test(errMsg(e))&&lim>5){ lim=Math.max(5,Math.floor(lim/2)); S.lim=lim; i--; continue; } throw e; }
       S.total=(d._metadata&&d._metadata.total)||S.total;
-      S.leads=S.leads.concat((d.people||[]).map(prep));
-      S.next=(d._metadata&&d._metadata.next)||null; renderBody();
+      const have=new Set(S.leads.map(x=>x.id)); const fresh=(d.people||[]).filter(x=>!have.has(x.id));
+      S.leads=S.leads.concat(fresh.map(prep));
+      S.next=fresh.length&&(d.people||[]).length>=lim?"more":null; renderBody();
       if(!S.next) break;
     }
     S.loadedAt=new Date();
