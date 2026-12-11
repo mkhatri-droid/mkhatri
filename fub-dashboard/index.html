@@ -108,7 +108,7 @@ details>div{padding:0 14px 14px}
 const SERVER = "Composio";
 const TOOL = "COMPOSIO_MULTI_EXECUTE_TOOL";
 const CALENDLY = "https://calendly.com/sapphire/discovery-call-on-phone-zoom-or-in-person-clone";
-const FIELDS = "id,name,stage,source,tags,created,lastActivity,contacted,assignedTo,phones,emails,price,websiteVisits,propertiesViewed,propertiesSaved,callsOutgoing,callsIncoming,textsReceived,textsSent,emailsReceived,emailsSent,nextTask,nextTaskName,type,lastCall,lastIncomingCall,lastReceivedText,lastReceivedEmail,lastIdxVisit,socialData,lastCommunication";
+const FIELDS = "id,name,stage,source,tags,created,lastActivity,contacted,assignedTo,phones,emails,price,websiteVisits,propertiesViewed,propertiesSaved,callsOutgoing,callsIncoming,textsReceived,textsSent,emailsReceived,emailsSent,nextTask,nextTaskName,createdVia,type,lastCall,lastIncomingCall,lastReceivedText,lastReceivedEmail,lastIdxVisit,socialData,lastCommunication";
 const TYPES = {
   buyer:{name:"Residential Buyers",short:"Buyer"},
   seller:{name:"Residential Sellers",short:"Seller"},
@@ -323,6 +323,7 @@ function leadRows(list,opts){
   list.map(l=>`<tr class="row" data-id="${l.id}"><td><span class="pill ${l.heat}">${l.score}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.stage||"—")}</td><td>${esc(l.source||"—")}</td><td>${chipTags(l)}</td><td>${ago(l.created)}</td><td>${ago(l.lastActivity)}</td>${opts.action?`<td style="min-width:200px">${esc(nextAction(l))}</td>`:""}</tr>`).join("")+`</tbody></table></div>`;
 }
 const PREPD={};
+const isImported=l=>/import/i.test(String(l.createdVia||""))||/import/i.test(String(l.source||""))||l.tags.some(t=>/import/i.test(t));
 function untouched24(l){ return l.ageH>24&&l.ageH<=168&&!l.contacted&&l.attempts===0&&l.tier!=="fix"&&l.tier!=="excluded"; }
 function hotIdle(l){ return l.tier==="hot"&&l.ageH>48&&(!l.lastTouch||Date.now()-Date.parse(l.lastTouch)>3*864e5); }
 function todayRow(l,issue){
@@ -355,6 +356,8 @@ function vToday(){
   <p class="sub">Tap a lead to open it. <b>Call prep</b> there pulls its recent activity and saves a prep sheet to the lead's notes in FUB.</p>`;
   h+=`<h2>Speed-to-lead queue</h2><p class="sub">Created in the last 24 hours and nobody has touched them. Target: first call inside 5 minutes, text inside 10.</p>`;
   h+=fresh.length?`<div class="wrap"><table><thead><tr><th>Age</th><th>Lead</th><th>Type</th><th>Source</th><th>Do this</th></tr></thead><tbody>`+fresh.slice(0,15).map(l=>{const m=ageMin(l.created);const cl=m<5?"hot":m<60?"warm":"ok";return `<tr class="row" data-id="${l.id}"><td><span class="pill ${cl}">${ago(l.created).replace(" ago","")}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td>${esc(nextAction(l))}</td></tr>`}).join("")+`</tbody></table></div>`:`<div class="card empty">Nothing waiting. Every new lead from the last 24 hours has been touched.</div>`;
+  const wk=S.leads.filter(l=>l.tier!=="excluded"&&(T.type==="all"||l.type===T.type)&&ageMin(l.created)<=7*1440), wkImp=wk.filter(isImported).length, wkList=wk.filter(l=>!isImported(l)).sort((a,b)=>new Date(b.created)-new Date(a.created));
+  h+=`<h2>New leads, last 7 days (${wkList.length})</h2><p class="sub">Newest first. Imported leads are left out${wkImp?" ("+wkImp+" hidden)":""}: anything whose FUB created-via, source or tags say import.</p>`+(wkList.length?`<div class="wrap"><table><thead><tr><th>Created</th><th>Lead</th><th>Type</th><th>Source</th><th>Tier</th><th>Why</th></tr></thead><tbody>${wkList.slice(0,150).map(l=>`<tr class="row" data-id="${l.id}"><td>${ago(l.created)}</td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td><span class="pill ${l.heat}">${esc(TIERS[l.tier])}</span></td><td>${esc(l.why)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="card empty">No new non-imported leads in the last 7 days.</div>`);
   h+=`<h2>Dropped balls</h2><p class="sub">New leads from the last 7 days with no contact after 24 hours (${stale.length}), and hot leads older than 2 days with no call, text or email in 3 days (${idle.length}).</p>`+(dropped.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Issue</th><th>Type</th><th>Source</th><th>Last touch</th><th>Score</th><th>Prep</th></tr></thead><tbody>${dropped.map(l=>todayRow(l,untouched24(l)?"No contact after "+l.ageH+"h":"Hot, no touch in "+(l.lastTouch?Math.round((Date.now()-Date.parse(l.lastTouch))/864e5)+"d":"3d+"))).join("")}</tbody></table></div>`:`<div class="card empty">Nothing dropped.</div>`);
   if(reply.length) h+=`<h2>Replies waiting</h2>`+leadRows(reply.slice(0,10),{action:true});
   if(overdue.length) h+=`<h2>Overdue follow-ups</h2>`+leadRows(overdue.sort((a,b)=>new Date(a.nextTask)-new Date(b.nextTask)).slice(0,10),{action:true});
