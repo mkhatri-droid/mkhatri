@@ -166,6 +166,9 @@ function errMsg(e){
 }
 
 /* ---------- loading ---------- */
+const HID=new Set(); let hidOk=false;
+async function saveHidden(){ if(!H.db||!hidOk) return; try{ await H.db.doc('prefs/hidden').set({ids:[...HID]}); }catch(e){} }
+function dropLead(id){ S.leads=S.leads.filter(x=>x.id!=id); }
 const isCoStar=l=>/costar/i.test(String(l.source||''))||(l.tags||[]).some(t=>/costar/i.test(t));
 async function loadAll(more){
   if(S.loading) return; S.loading=true; S.err=null; renderHeader();
@@ -185,7 +188,7 @@ async function loadAll(more){
       catch(e){ if(/too large/i.test(errMsg(e))&&lim>5){ lim=Math.max(5,Math.floor(lim/2)); S.lim=lim; i--; continue; } throw e; }
       S.total=(d._metadata&&d._metadata.total)||S.total;
       const raw=d.people||[]; const fresh=raw.filter(x=>!S.seen.has(x.id)); fresh.forEach(x=>S.seen.add(x.id)); S.fetched+=fresh.length;
-      const prepped=fresh.map(prep), keep=prepped.filter(l=>!isCoStar(l)); S.skipped+=prepped.length-keep.length;
+      const prepped=fresh.map(prep), keep=prepped.filter(l=>!isCoStar(l)&&!HID.has(l.id)); S.skipped+=prepped.length-keep.length;
       S.leads=S.leads.concat(keep);
       S.next=fresh.length&&(d.people||[]).length>=lim?"more":null; renderBody();
       if(!S.next) break;
@@ -431,11 +434,20 @@ function openLead(id){
   <div class="acts">${links}</div>
   <button class="btn" id="askC">Ask Claude: profile + opener + call prep</button><div id="askOut"></div>
   <h3 style="margin-top:18px">Update in FUB</h3>
-  <div class="acts"><button class="btn sec" id="wContacted">Mark contacted</button><input type="text" id="wTag" placeholder="Add tag, e.g. hot" style="flex:1;min-width:120px"><button class="btn sec" id="wTagBtn">Add tag</button></div><p class="sub">Marking contacted pauses any running action plan. Every change asks you to confirm first.</p>`;
+  <div class="acts"><button class="btn sec" id="wContacted">Mark contacted</button><input type="text" id="wTag" placeholder="Add tag, e.g. hot" style="flex:1;min-width:120px"><button class="btn sec" id="wTagBtn">Add tag</button></div><p class="sub">Marking contacted pauses any running action plan. Every change asks you to confirm first.</p>
+  <h3 style="margin-top:18px">Remove this lead</h3>
+  <div class="acts"><button class="btn sec" id="wHide">Hide from dashboard</button><button class="btn sec" id="wTrash" style="border-color:var(--hot);color:var(--hot)">Move to Trash in FUB</button></div><p class="sub">Hide only removes the lead from this page; nothing changes in FUB. Move to Trash changes the lead's stage in FUB, where it can be restored from the Trash stage.</p>`;
   $("#scrim").classList.add("open"); d.classList.add("open");
   $("#dClose").onclick=closeDrawer; d.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(b.dataset.copy));
   $("#askC").onclick=()=>askClaude(l); $("#dCoach").onclick=()=>{S.coachLead=String(l.id);S.coachSel="call-preparation";closeDrawer();go("coach")};
   $("#wContacted").onclick=async()=>{ if(!await confirmBox("Mark contacted?",`Set <b>${esc(l.name)}</b> as contacted in Follow Up Boss. This pauses their action plans.`,"Mark contacted")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,contacted:true}); l.contacted=1; Object.assign(l,prep(l)); toast("Marked contacted"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
+  $("#wHide").onclick=async()=>{ if(!await confirmBox("Hide this lead?",`Remove <b>${esc(l.name)}</b> from this dashboard. Nothing changes in Follow Up Boss${H.db&&hidOk?", and it stays hidden on your next visit":", and it comes back on reload (saving isn't available in this view)"}.`,"Hide")) return; HID.add(l.id); dropLead(l.id); saveHidden(); closeDrawer(); toast("Hidden from dashboard"); renderBody(); };
+  $("#wTrash").onclick=async()=>{ if(!await confirmBox("Move to Trash in FUB?",`Set <b>${esc(l.name)}</b> to the <b>Trash</b> stage in Follow Up Boss. Action plans stop and the lead leaves your active lists. You can restore it by changing the stage back in FUB.`,"Move to Trash")) return;
+    try{ await fub("FOLLOW_UP_BOSS_CREATE_EVENTS",{type:"General Inquiry",system:"Team Sapphire dashboard",description:"Moved to Trash from the Lead Command Center",occurredAt:"2000-01-01",person:{id:l.id,stage:"Trash"}});
+      const g=await fub("FOLLOW_UP_BOSS_GET_PERSON",{id:l.id,fields:"id,stage"}); const st=(g&&(g.stage||(g.person&&g.person.stage)))||"";
+      if(/trash/i.test(st)){ dropLead(l.id); closeDrawer(); toast("Moved to Trash in FUB"); renderBody(); }
+      else toast("FUB did not accept the stage change (stage is still "+(st||"unknown")+"). Use Hide, or move it to Trash in FUB directly."); }
+    catch(e){ toast("Failed: "+errMsg(e)); } };
   $("#wTagBtn").onclick=async()=>{ const t=$("#wTag").value.trim(); if(!t) return; if(!await confirmBox("Add tag?",`Add tag <b>${esc(t)}</b> to ${esc(l.name)}. Existing tags are kept.`,"Add tag")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,tags:[t],mergeTags:true}); l.tags=l.tags.concat(t); Object.assign(l,prep(l)); toast("Tag added"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
 }
 function closeDrawer(){ $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); }
@@ -639,6 +651,7 @@ function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.get
 function pickPrior(){const cw=isoWeek(new Date());H.cur=H.snaps.find(x=>x.week===cw)||null;H.prior=H.snaps.find(x=>x.week!==cw&&Date.now()-new Date(x.t)>=5*864e5)||null;}
 async function loadHistory(){
   if(!H.db) return; H.state="loading";
+  try{ const hs=await H.db.doc('prefs/hidden').get(); if(!hs.metadata.fromCache){ hidOk=true; (hs.exists&&hs.data().ids||[]).forEach(i=>HID.add(i)); S.leads=S.leads.filter(x=>!HID.has(x.id)); } }catch(e){}
   try{
     const r=await H.db.collection("snapshots").orderBy("t","desc").limit(12).get();
     H.snaps=r.docs.map(d=>d.data()); H.definitive=!r.metadata.fromCache; H.state="ready"; pickPrior();
