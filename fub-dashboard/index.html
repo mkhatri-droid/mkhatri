@@ -108,7 +108,7 @@ details>div{padding:0 14px 14px}
 const SERVER = "Composio";
 const TOOL = "COMPOSIO_MULTI_EXECUTE_TOOL";
 const CALENDLY = "https://calendly.com/sapphire/discovery-call-on-phone-zoom-or-in-person-clone";
-const FIELDS = "id,name,stage,source,tags,created,lastActivity,contacted,assignedTo,phones,emails,price,websiteVisits,propertiesViewed,propertiesSaved,callsOutgoing,callsIncoming,textsReceived,textsSent,emailsReceived,emailsSent,nextTask,socialData,lastCommunication";
+const FIELDS = "id,name,stage,source,tags,created,lastActivity,contacted,assignedTo,phones,emails,price,websiteVisits,propertiesViewed,propertiesSaved,callsOutgoing,callsIncoming,textsReceived,textsSent,emailsReceived,emailsSent,nextTask,nextTaskName,type,lastCall,lastIncomingCall,lastReceivedText,lastReceivedEmail,lastIdxVisit,socialData,lastCommunication";
 const TYPES = {
   buyer:{name:"Residential Buyers",short:"Buyer"},
   seller:{name:"Residential Sellers",short:"Seller"},
@@ -117,7 +117,7 @@ const TYPES = {
   osale:{name:"Office For Sale",short:"Office Sale"},
   other:{name:"Unsorted",short:"Unsorted"}
 };
-const S = {coachSel:"pipeline-review",coachLead:"",coachText:"",leads:[], total:0, next:null, stages:[], smart:[], plans:[], loading:false, loadedAt:null, err:null, tab:"today", f:{type:"all",heat:"all",q:"",stage:"all",source:"all"}, pb:"buyer", imp:{rows:[],hdr:[],fn:""}, sel:new Set(), mcp:null, sample:null, dl:null};
+const S = {today:{tier:"hot",q:"",type:"all"},cur:null,coachSel:"pipeline-review",coachLead:"",coachText:"",leads:[], total:0, next:null, stages:[], smart:[], plans:[], loading:false, loadedAt:null, err:null, tab:"today", f:{type:"all",heat:"all",q:"",stage:"all",source:"all"}, pb:"buyer", imp:{rows:[],hdr:[],fn:""}, sel:new Set(), mcp:null, sample:null, dl:null};
 
 /* ---------- helpers ---------- */
 const $ = s=>document.querySelector(s);
@@ -179,6 +179,17 @@ const slUrl=x=>x&&x.id?`https://app.followupboss.com/2/people/list/${x.id}`:"htt
 function smartSync(){ const fl=S.smart.map(x=>({x,n:normN(x.name)})); const used=new Set();
   const rec=SMART_RECS.map(r=>{ const n=normN(r[0]); const m=fl.find(f=>f.n&&(f.n===n||f.n.includes(n)||n.includes(f.n))); if(m) used.add(m.x.id); return {name:r[0],rule:r[1],match:m&&m.x}; });
   return {rec,extra:S.smart.filter(x=>!used.has(x.id))}; }
+const TAGSETS=[["hot,warm,spoken,follow up,Buyer Hot,Buyer Warm,appointment",200],["try again",120]];
+async function peoplePage(extra,offset){
+  let lim=S.lim||25;
+  for(;;){ try{ const d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",Object.assign({limit:lim,fields:FIELDS,offset},extra)); return {d,lim}; }
+  catch(e){ if(/too large/i.test(errMsg(e))&&lim>5){ lim=Math.max(5,Math.floor(lim/2)); S.lim=lim; continue; } throw e; } }
+}
+function addRaw(raw,fresh){
+  const f=[]; raw.forEach(x=>{ if(S.seen.has(x.id)){ const o=S.byId.get(x.id); if(fresh&&o) o.fresh=1; } else { S.seen.add(x.id); f.push(x); } });
+  const pp=f.map(prep); pp.forEach(l=>{ if(fresh) l.fresh=1; });
+  const keep=pp.filter(l=>!isCoStar(l)&&!HID.has(l.id)); S.skipped+=pp.length-keep.length; keep.forEach(l=>S.byId.set(l.id,l)); S.leads=S.leads.concat(keep);
+}
 async function loadAll(more){
   if(S.loading) return; S.loading=true; S.err=null; renderHeader();
   try{
@@ -188,20 +199,17 @@ async function loadAll(more){
         loadSmart().catch(()=>null),
         fub("FOLLOW_UP_BOSS_LIST_ACTION_PLANS",{limit:100,status:"Active"}).catch(()=>null)]);
       S.stages=(st&&st.stages)||[]; S.plans=(ap&&ap.actionPlans)||[];
-      S.leads=[]; S.next=null; S.fetched=0; S.seen=new Set(); S.skipped=0;
+      S.leads=[]; S.next=null; S.fetched=0; S.seen=new Set(); S.byId=new Map(); S.skipped=0;
     }
-    const target=S.leads.length+200; S.seen=S.seen||new Set(); S.fetched=S.fetched||0; let lim=S.lim||25;
+    const target=S.leads.length+200; S.seen=S.seen||new Set(); S.byId=S.byId||new Map(); S.fetched=S.fetched||0; S.skipped=S.skipped||0;
     for(let i=0;i<80&&S.leads.length<target;i++){
-      const args={limit:lim,sort:"-created",fields:FIELDS,offset:S.fetched};
-      let d; try{ d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",args); }
-      catch(e){ if(/too large/i.test(errMsg(e))&&lim>5){ lim=Math.max(5,Math.floor(lim/2)); S.lim=lim; i--; continue; } throw e; }
+      const {d,lim}=await peoplePage({sort:"-created"},S.fetched);
       S.total=(d._metadata&&d._metadata.total)||S.total;
-      const raw=d.people||[]; const fresh=raw.filter(x=>!S.seen.has(x.id)); fresh.forEach(x=>S.seen.add(x.id)); S.fetched+=fresh.length;
-      const prepped=fresh.map(prep), keep=prepped.filter(l=>!isCoStar(l)&&!HID.has(l.id)); S.skipped+=prepped.length-keep.length;
-      S.leads=S.leads.concat(keep);
-      S.next=fresh.length&&(d.people||[]).length>=lim?"more":null; renderBody();
+      const raw=d.people||[]; S.fetched+=raw.length; addRaw(raw,true);
+      S.next=raw.length>=lim?"more":null; renderBody();
       if(!S.next) break;
     }
+    if(!more){ try{ for(const [tags,cap] of TAGSETS){ let off=0; while(off<cap){ const {d,lim}=await peoplePage({sort:"-updated",tags},off); const raw=d.people||[]; off+=raw.length; addRaw(raw,false); renderBody(); if(raw.length<lim) break; } } }catch(e){ toast("Tagged leads didn't fully load: "+errMsg(e)); } }
     S.loadedAt=new Date();
   }catch(e){ S.err=errMsg(e); }
   S.loading=false; renderHeader(); renderBody();
@@ -221,38 +229,60 @@ function classify(l){
 const NEG=/do not call|stop all contact|wrong (phone )?number|unsubscribe|dnc|not interested|do not contact/;
 function prep(l){
   l.tags=Array.isArray(l.tags)?l.tags:[];
+  if(!l._p){ l.fubType=String(l.type||""); l._p=1; }
   l.type=classify(l);
   l.phone=(l.phones&&l.phones[0]&&l.phones[0].normalized)||normPhone(l.phones&&l.phones[0]&&l.phones[0].value)||"";
   l.phoneBad=!!(l.phones&&l.phones[0]&&l.phones[0].status==="Invalid");
   l.email=(l.emails&&l.emails[0]&&l.emails[0].value)||"";
   l.emailBad=!!(l.emails&&l.emails[0]&&l.emails[0].status==="Invalid");
   const sd=l.socialData; l.social=(sd&&!Array.isArray(sd))?sd:null;
-  const sc=scoreLead(l); l.score=sc.score; l.reasons=sc.reasons; l.heat=l.score>=60?"hot":l.score>=35?"warm":"cold";
   l.dnc=NEG.test(l.tags.join("|").toLowerCase());
+  tierOf(l);
   return l;
 }
-function scoreLead(l){
-  let s=0; const r=[]; const add=(n,t)=>{s+=n;r.push((n>0?"+":"")+n+" "+t)};
-  const tags=l.tags.join("|").toLowerCase(); const aAct=ageMin(l.lastActivity)/60, aNew=ageMin(l.created)/60;
-  if(/\bhot\b/.test(tags)) add(25,"Tagged hot"); else if(/\bwarm\b/.test(tags)) add(12,"Tagged warm");
-  if(/spoken|appointment|meeting|showing/.test(tags)) add(10,"Spoken / appointment tag");
-  if(num(l.textsReceived)>0) add(num(l.textsReceived)>3?20:15,"Replied by text");
-  if(num(l.emailsReceived)>0) add(10,"Replied by email");
-  if(num(l.callsIncoming)>0) add(12,"Called in");
-  if(num(l.websiteVisits)>3) add(12,"Repeat website visits"); else if(num(l.websiteVisits)>0) add(7,"Visited website");
-  if(num(l.propertiesViewed)>=3) add(10,"Viewed 3+ properties");
-  if(num(l.propertiesSaved)>0) add(10,"Saved properties");
-  if(aAct<24) add(12,"Active in last 24h"); else if(aAct<72) add(6,"Active in last 3 days");
-  if(!num(l.contacted)&&!num(l.callsOutgoing)&&aNew<24) add(15,"New + untouched (speed-to-lead window)");
-  if(num(l.price)>0) add(6,"Price / budget on file");
-  if(l.phone&&!l.phoneBad) add(4,"Valid phone");
-  if(l.nextTask&&new Date(l.nextTask)<new Date()) add(8,"Task overdue");
-  const lc=l.lastCommunication; if(lc&&/incoming|received|inbound/i.test(lc.direction||"")&&ageMin(lc.date)<4320) add(10,"Unanswered inbound message");
-  if(NEG.test(tags)) add(-45,"DNC / wrong number / unsubscribed");
-  if(/trash|closed|past client|archive/i.test(l.stage||"")) add(-30,"Stage: "+l.stage);
-  if(l.phoneBad&&(l.emailBad||!l.email)) add(-15,"No valid contact method");
-  if(aNew>24*30&&aAct>24*21) add(-10,"Quiet 3+ weeks");
-  s=Math.max(0,Math.min(100,s)); return {score:s,reasons:r};
+const TIERS={hot:"Hot",warm:"Warm",tryagain:"Try again",nurture:"Nurture",fix:"Fix contact",excluded:"Set aside"};
+const TIER_COLOR={hot:"#B3362B",warm:"#B8892E",tryagain:"#2F6DB5",nurture:"#9AA3B2",fix:"#6B7280"};
+const TIER_KEYS=["hot","warm","tryagain","nurture","fix"];
+/* Tier engine: Hot / Warm / Try again / Nurture / Fix contact (from the Buyer Lead Command Center rules). */
+function tierOf(l){
+  const now=Date.now(), H=3600000, D=86400000, ms=x=>{const t=x?Date.parse(x):NaN;return isNaN(t)?null:t};
+  const tl=l.tags.map(t=>t.toLowerCase()), tagText=tl.join(" | "), stage=String(l.stage||"").toLowerCase();
+  let excl=null;
+  if(/dnc|do not call|do not contact|stop all contact|unsubscrib/.test(tagText)) excl="Do not contact";
+  else if(/tsf|past client|sphere|vendor/.test(tagText)||/closed|trash|lost|past client|sphere|vendor|unqualified/.test(stage)) excl="Closed or past client";
+  const created=ms(l.created), lastAct=ms(l.lastActivity), ageH=created===null?9999:(now-created)/H;
+  const inb=[l.lastIncomingCall,l.lastReceivedText,l.lastReceivedEmail].map(ms).filter(x=>x!==null), lastIn=inb.length?Math.max(...inb):null;
+  const touch=[l.lastCall,l.lastIncomingCall,l.lastReceivedText,l.lastReceivedEmail].map(ms).filter(x=>x!==null), lastTouch=touch.length?Math.max(...touch):null;
+  const everIn=num(l.callsIncoming)+num(l.textsReceived)+num(l.emailsReceived)>0, attempts=num(l.callsOutgoing)+num(l.textsSent)+num(l.emailsSent);
+  const idx=ms(l.lastIdxVisit), siteRecent=idx!==null&&now-idx<=48*H, siteWide=idx!==null&&now-idx<=14*D;
+  const browsing=num(l.propertiesSaved)>0||num(l.propertiesViewed)>=3||num(l.websiteVisits)>=2;
+  const task=ms(l.nextTask);
+  const hotTag=tl.some(x=>/^(buyer )?hot$/.test(x)), warmTag=tl.some(x=>/^(buyer )?warm$/.test(x)), touchTag=tl.some(x=>/^(spoken|follow up|appointment|buyer follow up)$/.test(x)), tryTag=tl.some(x=>/try again/.test(x));
+  const replied=lastIn!==null&&now-lastIn<=72*H, newUnc=ageH<=48&&!l.contacted&&attempts===0, activeSite=siteRecent&&browsing;
+  const badPhone=!replied&&/wrong (phone|number)|bad number|invalid (phone|number)/.test(tagText);
+  let score=0; const rs=[], why=[]; const add=(n,t)=>{score+=n;rs.push("+"+n+" "+t);why.push(t)};
+  if(replied) add(40,"Replied or called "+ago(new Date(lastIn).toISOString()));
+  if(newUnc) add(38,"New lead, no contact yet ("+Math.round(ageH)+"h old)");
+  if(hotTag) add(35,"Tagged hot");
+  if(activeSite) add(25,num(l.propertiesViewed)+" homes viewed, "+num(l.propertiesSaved)+" saved on site");
+  if(warmTag) add(20,"Tagged warm");
+  if(touchTag) add(12,"Spoken or follow-up tag");
+  if(task!==null&&task-now<=12*H) add(10,"Task due: "+(l.nextTaskName||"follow up"));
+  if(everIn&&lastAct!==null&&now-lastAct<=14*D){ score+=10; rs.push("+10 Replied earlier, active in 14 days"); }
+  if(tryTag) add(6,"Tagged try again");
+  if(attempts>0&&!everIn){ why.push(attempts+" attempts, no reply yet"); rs.push(attempts+" attempts, no reply yet"); }
+  if(!l.contacted&&ageH>48){ why.push("Never reached"); rs.push("Never reached"); }
+  if(lastAct!==null&&now-lastAct>30*D){ score-=20; rs.push("-20 Nothing in 30 days"); }
+  score=Math.max(0,Math.min(100,score));
+  let tier;
+  if(excl) tier="excluded"; else if(badPhone) tier="fix";
+  else if(replied||hotTag||newUnc||activeSite) tier="hot";
+  else if(warmTag||touchTag||(everIn&&lastAct!==null&&now-lastAct<=14*D)||(siteWide&&num(l.propertiesViewed)>=1)||(task!==null&&task-now<=7*D&&l.contacted)) tier="warm";
+  else if(tryTag||(attempts>0&&!everIn)||(!l.contacted&&ageH>48)) tier="tryagain";
+  else tier="nurture";
+  l.tier=tier; l.score=score; l.reasons=rs; l.why=why.slice(0,3).join(" · ")||"No recent signals"; l.excl=excl||"";
+  l.attempts=attempts; l.everIn=everIn; l.ageH=Math.round(ageH); l.lastTouch=lastTouch===null?null:new Date(lastTouch).toISOString();
+  l.heat=tier==="hot"?"hot":tier==="warm"?"warm":"cold";
 }
 function nextAction(l){
   if(l.dnc) return "Do not contact — verify consent / fix tags.";
@@ -292,25 +322,49 @@ function leadRows(list,opts){
   return `<div class="wrap"><table><thead><tr><th>Score</th><th>Lead</th><th>Type</th><th>Stage</th><th>Source</th><th>Tags</th><th>Created</th><th>Last activity</th>${opts.action?"<th>Next move</th>":""}</tr></thead><tbody>`+
   list.map(l=>`<tr class="row" data-id="${l.id}"><td><span class="pill ${l.heat}">${l.score}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.stage||"—")}</td><td>${esc(l.source||"—")}</td><td>${chipTags(l)}</td><td>${ago(l.created)}</td><td>${ago(l.lastActivity)}</td>${opts.action?`<td style="min-width:200px">${esc(nextAction(l))}</td>`:""}</tr>`).join("")+`</tbody></table></div>`;
 }
+const PREPD={};
+function untouched24(l){ return l.ageH>24&&l.ageH<=168&&!l.contacted&&l.attempts===0&&l.tier!=="fix"&&l.tier!=="excluded"; }
+function hotIdle(l){ return l.tier==="hot"&&l.ageH>48&&(!l.lastTouch||Date.now()-Date.parse(l.lastTouch)>3*864e5); }
+function todayRow(l,issue){
+  const sel=S.cur==l.id?" sel":"", d=PREPD[l.id];
+  return `<tr class="row t-${l.tier}${sel}" data-id="${l.id}"><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.stage||"")}</span></td><td>${esc(issue||l.why)}</td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td>${l.lastTouch?ago(l.lastTouch):"never"}</td><td><span class="pill ${l.heat}">${l.score}</span></td><td style="color:var(--ok);font-weight:600">${d?"✓ noted":""}</td></tr>`;
+}
+const TIER_HINT={hot:"Hot: replied or called in the last 72 hours, tagged hot, a new lead nobody has contacted yet, or actively viewing homes on your site. Highest score first.",warm:"Warm: tagged warm or spoken, replied in the last 14 days, viewed homes recently, or has a task this week. Highest score first.",tryagain:"Try again: tagged try again, tried with no answer, or never reached after 48 hours. Highest score first.",fix:"Fix contact: tagged wrong phone number. Check the record, try email or text, then correct it in FUB."};
+function todayRows(){
+  const T=S.today, q=T.q.trim().toLowerCase();
+  let rows=S.leads.filter(l=>l.tier===T.tier&&(T.type==="all"||l.type===T.type));
+  if(q) rows=rows.filter(l=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source+" "+l.why).toLowerCase().includes(q));
+  rows.sort((a,b)=>b.score-a.score);
+  return rows.length?rows.slice(0,120).map(l=>todayRow(l)).join(""):`<tr><td colspan="7" class="empty">No leads here right now.</td></tr>`;
+}
 function vToday(){
-  const L=S.leads, hot=L.filter(l=>l.heat==="hot"&&!l.dnc);
-  const fresh=L.filter(l=>!num(l.contacted)&&!num(l.callsOutgoing)&&!l.dnc&&ageMin(l.created)<60*24*7).sort((a,b)=>new Date(b.created)-new Date(a.created));
-  const reply=L.filter(l=>{const c=l.lastCommunication;return c&&/incoming|received|inbound/i.test(c.direction||"")&&ageMin(c.date)<4320&&!l.dnc});
-  const overdue=L.filter(l=>l.nextTask&&new Date(l.nextTask)<new Date()&&!l.dnc);
-  const dueToday=L.filter(l=>{if(!l.nextTask)return false;const d=new Date(l.nextTask),n=new Date();return d>=n&&d.toDateString()===n.toDateString()&&!l.dnc});
-  const stale=L.filter(l=>!num(l.contacted)&&num(l.callsOutgoing)>=4&&!l.dnc);
-  const k=(v,t,c)=>`<div class="card kpi ${c||""}"><b>${v}</b><span>${t}</span></div>`;
-  let h=`<div class="grid kpis">${k(hot.length,"Hot leads","hot")}${k(fresh.length,"Never contacted (7d)","gold")}${k(reply.length,"Replies waiting","gold")}${k(overdue.length,"Overdue tasks","")}${k(dueToday.length,"Due today","")}${k(stale.length,"4+ attempts, no contact","")}</div>`;
-  h+=`<h2>1 · Speed-to-lead queue</h2><p class="sub">New leads nobody has touched, freshest first. Target: first call inside 5 minutes, text inside 10.</p>`;
-  h+=fresh.length?`<div class="wrap"><table><thead><tr><th>Age</th><th>Lead</th><th>Type</th><th>Source</th><th>Do this</th><th></th></tr></thead><tbody>`+fresh.slice(0,15).map(l=>{const m=ageMin(l.created);const c=m<5?"hot":m<60?"warm":m<1440?"ok":"cold";return `<tr class="row" data-id="${l.id}"><td><span class="pill ${c}">${ago(l.created).replace(" ago","")}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td>${esc(nextAction(l))}</td><td>${l.phone?`<a class="btn sm" href="tel:+1${l.phone}" onclick="event.stopPropagation()">Call</a>`:""}</td></tr>`}).join("")+`</tbody></table></div>`:`<div class="card empty">Queue is clear — no untouched leads in the last 7 days.</div>`;
-  h+=`<h2>2 · Work these now (hot, ranked)</h2><p class="sub">Score blends replies, site activity, listing views, recency, tags and speed. Click a row to see why.</p>`+leadRows(hot.sort((a,b)=>b.score-a.score).slice(0,12),{action:true});
-  if(reply.length) h+=`<h2>3 · Replies waiting</h2>`+leadRows(reply.slice(0,10),{action:true});
-  if(overdue.length) h+=`<h2>4 · Overdue follow-ups</h2>`+leadRows(overdue.sort((a,b)=>new Date(a.nextTask)-new Date(b.nextTask)).slice(0,10),{action:true});
+  const T=S.today, L=S.leads.filter(l=>l.tier!=="excluded"&&(T.type==="all"||l.type===T.type)), c=t=>L.filter(l=>l.tier===t).length;
+  const new24=L.filter(l=>l.ageH<=24).length, stale=L.filter(untouched24), idle=L.filter(hotIdle);
+  const ex=S.leads.filter(l=>l.tier==="excluded"), exDnc=ex.filter(l=>l.excl==="Do not contact").length, exClosed=ex.length-exDnc;
+  const k=(v,t,cls,go)=>`<div class="card kpi ${cls||""}" ${go?`data-go="${go}" style="cursor:pointer"`:""}><b>${v}</b><span>${t}</span></div>`;
+  const reply=L.filter(l=>{const m=l.lastCommunication;return m&&/incoming|received|inbound/i.test(m.direction||"")&&ageMin(m.date)<4320});
+  const overdue=L.filter(l=>l.nextTask&&new Date(l.nextTask)<new Date());
+  const fresh=L.filter(l=>!num(l.contacted)&&l.attempts===0&&l.ageH<=24).sort((a,b)=>new Date(b.created)-new Date(a.created));
+  const dropped=stale.concat(idle.filter(l=>!stale.includes(l))).sort((a,b)=>b.score-a.score).slice(0,25);
+  let h=`<div class="note"><b>${c("hot")}</b> hot leads to call now, <b>${stale.length}</b> new leads nobody has touched in 24 hours, <b>${c("warm")}</b> warm and <b>${c("tryagain")}</b> try-again leads queued.</div>
+  <div class="grid kpis">${k(c("hot"),"Hot · call today","hot","hot")}${k(c("warm"),"Warm · call or text","gold","warm")}${k(c("tryagain"),"Try again · next attempt","","tryagain")}${k(new24,"New, last 24h","gold")}${k(stale.length,"No contact 24h+ (7d)","")}${k(c("fix"),"Fix contact","","fix")}</div>
+  <div class="filters"><select id="ttype"><option value="all">All lead types</option>${Object.entries(TYPES).map(([k2,v])=>`<option value="${k2}" ${T.type===k2?"selected":""}>${v.name}</option>`).join("")}</select><input type="search" id="tq" placeholder="Search name, tag or source" value="${esc(T.q)}" style="min-width:220px"></div>
+  <div class="pb-tabs">${["hot","warm","tryagain","fix"].map(t=>`<button data-tier="${t}" class="${T.tier===t?"on":""}">${TIERS[t]} (${c(t)})</button>`).join("")}</div>
+  <p class="sub" id="tHint">${esc(TIER_HINT[T.tier])}</p>
+  <div class="wrap"><table><thead><tr><th>Lead</th><th>Why it is here</th><th>Type</th><th>Source</th><th>Last touch</th><th>Score</th><th>Prep</th></tr></thead><tbody id="tRows">${todayRows()}</tbody></table></div>
+  <p class="sub">Tap a lead to open it. <b>Call prep</b> there pulls its recent activity and saves a prep sheet to the lead's notes in FUB.</p>`;
+  h+=`<h2>Speed-to-lead queue</h2><p class="sub">Created in the last 24 hours and nobody has touched them. Target: first call inside 5 minutes, text inside 10.</p>`;
+  h+=fresh.length?`<div class="wrap"><table><thead><tr><th>Age</th><th>Lead</th><th>Type</th><th>Source</th><th>Do this</th></tr></thead><tbody>`+fresh.slice(0,15).map(l=>{const m=ageMin(l.created);const cl=m<5?"hot":m<60?"warm":"ok";return `<tr class="row" data-id="${l.id}"><td><span class="pill ${cl}">${ago(l.created).replace(" ago","")}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td>${esc(nextAction(l))}</td></tr>`}).join("")+`</tbody></table></div>`:`<div class="card empty">Nothing waiting. Every new lead from the last 24 hours has been touched.</div>`;
+  h+=`<h2>Dropped balls</h2><p class="sub">New leads from the last 7 days with no contact after 24 hours (${stale.length}), and hot leads older than 2 days with no call, text or email in 3 days (${idle.length}).</p>`+(dropped.length?`<div class="wrap"><table><thead><tr><th>Lead</th><th>Issue</th><th>Type</th><th>Source</th><th>Last touch</th><th>Score</th><th>Prep</th></tr></thead><tbody>${dropped.map(l=>todayRow(l,untouched24(l)?"No contact after "+l.ageH+"h":"Hot, no touch in "+(l.lastTouch?Math.round((Date.now()-Date.parse(l.lastTouch))/864e5)+"d":"3d+"))).join("")}</tbody></table></div>`:`<div class="card empty">Nothing dropped.</div>`);
+  if(reply.length) h+=`<h2>Replies waiting</h2>`+leadRows(reply.slice(0,10),{action:true});
+  if(overdue.length) h+=`<h2>Overdue follow-ups</h2>`+leadRows(overdue.sort((a,b)=>new Date(a.nextTask)-new Date(b.nextTask)).slice(0,10),{action:true});
+  h+=`<p class="sub" style="margin-top:14px">Set aside (not shown above): <b>${exDnc}</b> do-not-contact, <b>${exClosed}</b> closed or past clients. CoStar leads are not loaded${S.skipped?" ("+S.skipped+" skipped in this load, including any hidden by you)":""}. Hot leads quiet 3+ days: <b>${idle.length}</b>.</p>
+  <details class="card"><summary><b>How leads are sorted</b></summary><ul><li><b>Scope:</b> the newest 200 leads, plus up to 200 tagged hot, warm, spoken, follow up or appointment and up to 120 tagged try again. Older untagged leads are not shown.</li><li><b>Set aside:</b> do-not-contact tags; closed, trash, lost, past-client and sphere stages.</li><li><b>Hot:</b> replied, called or texted in the last 72 hours; tagged hot; created in the last 48 hours with no contact; or viewing homes on your site in the last 48 hours.</li><li><b>Warm:</b> tagged warm, spoken or follow up; replied in the last 14 days; viewed a home in the last 14 days; or a task due this week on a lead you have reached.</li><li><b>Try again:</b> tagged try again; attempts sent with no reply; or never reached after 48 hours.</li><li><b>Fix contact:</b> tagged wrong phone number (unless they just replied).</li><li><b>Score (0 to 100):</b> reply 40, new and untouched 38, hot tag 35, active on site 25, warm tag 20, spoken tag 12, task due 10, earlier reply 10, try again tag 6; minus 20 if nothing in 30 days.</li></ul></details>`;
   return h;
 }
 function filtered(){
   const f=S.f,q=f.q.trim().toLowerCase();
-  return S.leads.filter(l=>(f.type==="all"||l.type===f.type)&&(f.heat==="all"||l.heat===f.heat)&&(f.stage==="all"||l.stage===f.stage)&&(f.source==="all"||l.source===f.source)&&(!q||(l.name+" "+l.email+" "+l.phone+" "+l.tags.join(" ")).toLowerCase().includes(q)));
+  return S.leads.filter(l=>(f.type==="all"||l.type===f.type)&&(f.heat==="all"||l.tier===f.heat)&&(f.stage==="all"||l.stage===f.stage)&&(f.source==="all"||l.source===f.source)&&(!q||(l.name+" "+l.email+" "+l.phone+" "+l.tags.join(" ")).toLowerCase().includes(q)));
 }
 function opts(vals,cur){ return vals.map(v=>`<option value="${esc(v)}" ${v===cur?"selected":""}>${esc(v)}</option>`).join(""); }
 function vLeads(){
@@ -318,11 +372,33 @@ function vLeads(){
   const list=filtered().sort((a,b)=>b.score-a.score);
   return `<div class="filters"><input type="search" id="fq" placeholder="Search name, phone, email, tag" value="${esc(S.f.q)}" style="min-width:220px">
   <select id="ftype"><option value="all">All lead types</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${S.f.type===k?"selected":""}>${v.name}</option>`).join("")}</select>
-  <select id="fheat"><option value="all">All heat</option>${["hot","warm","cold"].map(h=>`<option ${S.f.heat===h?"selected":""}>${h}</option>`).join("")}</select>
+  <select id="fheat"><option value="all">All tiers</option>${["hot","warm","tryagain","nurture","fix","excluded"].map(h=>`<option value="${h}" ${S.f.heat===h?"selected":""}>${TIERS[h]}</option>`).join("")}</select>
   <select id="fstage"><option value="all">All stages</option>${opts(stages,S.f.stage)}</select>
   <select id="fsource"><option value="all">All sources</option>${opts(sources,S.f.source)}</select>
   <span style="color:var(--mute)">${list.length} shown · sorted by score</span>
   ${S.next?`<button class="btn sec sm" id="more">Load 200 more</button>`:""}</div>`+leadRows(list.slice(0,300),{action:true});
+}
+function tierChartsHTML(){
+  const L=S.leads.filter(l=>l.tier!=="excluded"); if(!L.length) return "";
+  const legend=`<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:8px;font-size:12px;color:var(--mute)">${TIER_KEYS.map(k=>`<span><i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;background:${TIER_COLOR[k]}"></i>${TIERS[k]}</span>`).join("")}</div>`;
+  const fresh=L.filter(l=>l.fresh&&l.created); let daily="";
+  if(fresh.length){
+    const key=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+    const start=new Date(Math.min(...fresh.map(l=>Date.parse(l.created)))); start.setHours(24,0,0,0);
+    const days=[]; for(let t=start.getTime();t<=Date.now();t+=864e5) days.push(key(t));
+    const rows=days.map(d=>({d,hot:0,warm:0,tryagain:0,nurture:0,fix:0})), by=new Map(rows.map(r=>[r.d,r]));
+    fresh.forEach(l=>{const r=by.get(key(Date.parse(l.created))); if(r) r[l.tier]++});
+    if(rows.length){
+      const W=600,Hh=200,m={t:8,r:6,b:24,l:26}, mx=Math.max(1,...rows.map(r=>TIER_KEYS.reduce((a,k)=>a+r[k],0))), bw=(W-m.l-m.r)/rows.length;
+      let g=""; rows.forEach((r,i)=>{ let y=Hh-m.b; TIER_KEYS.forEach(k=>{ const h=r[k]/mx*(Hh-m.b-m.t); if(h>0){ y-=h; g+=`<rect x="${m.l+i*bw+bw*.15}" y="${y}" width="${bw*.7}" height="${h}" fill="${TIER_COLOR[k]}"><title>${r.d} ${TIERS[k]} ${r[k]}</title></rect>`; } }); if(rows.length<=14||i%2===0) g+=`<text x="${m.l+i*bw+bw/2}" y="${Hh-8}" text-anchor="middle" font-size="10" fill="#6b6f76">${r.d.slice(5)}</text>`; });
+      g+=`<text x="2" y="${m.t+8}" font-size="10" fill="#6b6f76">${mx}</text><text x="2" y="${Hh-m.b}" font-size="10" fill="#6b6f76">0</text>`;
+      daily=`<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="New leads per day by tier">${g}</svg>`;
+    }
+  }
+  const m2=new Map(); L.forEach(l=>{const k=l.source||"Unknown"; if(!m2.has(k)) m2.set(k,{source:k,hot:0,warm:0,tryagain:0,nurture:0,fix:0,total:0}); const r=m2.get(k); r[l.tier]++; r.total++});
+  const src=[...m2.values()].sort((a,b)=>b.total-a.total).slice(0,8), mx2=Math.max(1,...src.map(r=>r.total));
+  const srcHtml=src.map(r=>`<div class="brow"><span title="${esc(r.source)}">${esc(r.source)}</span><div class="bar" style="display:flex;background:#eee">${TIER_KEYS.map(k=>r[k]?`<i style="width:${r[k]/mx2*100}%;background:${TIER_COLOR[k]}" title="${TIERS[k]} ${r[k]}"></i>`:"").join("")}</div><span>${r.total}</span></div>`).join("");
+  return `<h2>New leads per day, by tier</h2><div class="card">${daily||'<span class="empty">Not enough days yet.</span>'}${legend}<p class="sub">Full days covered by the newest ${S.leads.filter(l=>l.fresh).length} leads. Tier is as of now.</p></div><h2>Tier mix by lead source</h2><div class="card">${srcHtml}${legend}</div>`;
 }
 function vPipeline(){
   const L=S.leads;
@@ -331,9 +407,10 @@ function vPipeline(){
   const stageTot=Math.max(1,...S.stages.map(s=>num(s.peopleCount)));
   let h=`<h2>Pipeline (your full FUB database)</h2><p class="sub">Stage counts come straight from Follow Up Boss — all ${S.total.toLocaleString()} people, not just the loaded sample.</p><div class="card">`+
     (S.stages.length?[...S.stages].sort((a,b)=>num(a.orderWeight)-num(b.orderWeight)||num(b.peopleCount)-num(a.peopleCount)).map(s=>`<div class="brow"><span>${esc(s.name)}</span><div class="bar"><i style="width:${Math.max(1,num(s.peopleCount)/stageTot*100)}%"></i></div><span>${num(s.peopleCount).toLocaleString()}</span></div>`).join(""):`<div class="empty">Stages didn't load.</div>`)+`</div>`;
-  h+=`<h2>Lead sources — newest ${L.length} leads</h2><p class="sub">Contact rate = share with a logged conversation or outbound call. Hot = score 60+.</p><div class="wrap"><table><thead><tr><th>Source</th><th>Leads</th><th>Contacted</th><th>Hot</th><th>Avg score</th><th>Untouched</th></tr></thead><tbody>`+
+  h+=`<h2>Lead sources — newest ${L.length} leads</h2><p class="sub">Contact rate = share with a logged conversation or outbound call. Hot = Hot tier.</p><div class="wrap"><table><thead><tr><th>Source</th><th>Leads</th><th>Contacted</th><th>Hot</th><th>Avg score</th><th>Untouched</th></tr></thead><tbody>`+
    by(l=>l.source).map(([k,v])=>{const c=v.filter(l=>num(l.contacted)||num(l.callsOutgoing)).length,hh=v.filter(l=>l.heat==="hot").length,u=v.filter(l=>!num(l.contacted)&&!num(l.callsOutgoing)).length;return `<tr><td><b>${esc(k)}</b></td><td>${v.length}</td><td>${Math.round(c/v.length*100)}%</td><td>${hh}</td><td>${Math.round(v.reduce((a,l)=>a+l.score,0)/v.length)}</td><td>${u}</td></tr>`}).join("")+`</tbody></table></div>`;
-  h+=`<div class="grid two"><div><h2>By lead type</h2><div class="card">${bars(by(l=>TYPES[l.type].name),L.length)}</div></div><div><h2>Heat</h2><div class="card">${bars(by(l=>l.heat),L.length)}</div></div></div>`;
+  h+=`<div class="grid two"><div><h2>By lead type</h2><div class="card">${bars(by(l=>TYPES[l.type].name),L.length)}</div></div><div><h2>Tier</h2><div class="card">${bars(by(l=>TIERS[l.tier]),L.length)}</div></div></div>`;
+  h+=tierChartsHTML();
   h+=`<h2>Top tags in loaded leads</h2><div class="card">`+(()=>{const m={};L.forEach(l=>l.tags.forEach(t=>m[t]=(m[t]||0)+1));return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,24).map(([t,n])=>`<span class="chip ${NEG.test(t.toLowerCase())?"red":""}">${esc(t)} · ${n}</span>`).join("")})()+`</div>`;
   return h;
 }
@@ -434,9 +511,9 @@ function vSetup(){
 
 /* ---------- drawer ---------- */
 function openLead(id){
-  const l=S.leads.find(x=>x.id==id); if(!l) return; const d=$("#drawer"); const s=l.social||{};
+  const l=S.leads.find(x=>x.id==id); if(!l) return; S.cur=l.id; const d=$("#drawer"); const s=l.social||{};
   const links=socialLinks(l).map(([n,u])=>`<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" ");
-  d.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px"><div><h2 style="margin:0">${esc(l.name)}</h2><span class="pill ${l.heat}">${l.heat.toUpperCase()} · ${l.score}</span> <span class="chip">${esc(TYPES[l.type].name)}</span></div><button class="btn sec sm" id="dClose">Close</button></div>
+  d.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px"><div><h2 style="margin:0">${esc(l.name)}</h2><span class="pill ${l.heat}">${esc(TIERS[l.tier].toUpperCase())} · ${l.score}</span> <span class="chip">${esc(TYPES[l.type].name)}</span></div><button class="btn sec sm" id="dClose">Close</button></div>
   <div class="note"><b>Next move:</b> ${esc(nextAction(l))}</div>
   <div class="acts">${l.phone?`<a class="btn" href="tel:+1${l.phone}">Call ${esc(fmtPhone(l.phone))}</a><button class="btn sec" data-copy="${esc(fmtPhone(l.phone))}">Copy number</button>`:""}${l.email?`<button class="btn sec" data-copy="${esc(l.email)}">Copy email</button>`:""}<a class="btn sec" href="https://app.followupboss.com/2/people/view/${l.id}" target="_blank" rel="noopener">Open in FUB</a></div>
   <dl class="kv"><dt>Stage</dt><dd>${esc(l.stage||"—")}</dd><dt>Source</dt><dd>${esc(l.source||"—")}</dd><dt>Assigned</dt><dd>${esc(l.assignedTo||"—")}</dd><dt>Created</dt><dd>${ago(l.created)}</dd><dt>Last activity</dt><dd>${ago(l.lastActivity)}</dd><dt>Next task</dt><dd>${l.nextTask?ago(l.nextTask):"none"}</dd><dt>Budget</dt><dd>${fmt$(l.price)}</dd><dt>Touches</dt><dd>${num(l.callsOutgoing)} calls out · ${num(l.textsSent)} texts out / ${num(l.textsReceived)} in · ${num(l.emailsSent)} emails out / ${num(l.emailsReceived)} in</dd><dt>Web</dt><dd>${num(l.websiteVisits)} visits · ${num(l.propertiesViewed)} viewed · ${num(l.propertiesSaved)} saved</dd><dt>Tags</dt><dd>${l.tags.length?chipTags(l,20):"none"}</dd><dt>Email</dt><dd>${esc(l.email||"—")}${l.emailBad?' <span class="chip red">invalid</span>':""}</dd></dl>
@@ -444,14 +521,15 @@ function openLead(id){
   ${gaugeHTML(l)}<div class="acts"><button class="btn sec sm" id="dCoach">Coach this lead (call prep, debrief, objections)</button></div><h3>Why this score</h3><p>${l.reasons.length?l.reasons.map(r=>`<span class="chip ${r[0]==="-"?"red":"gold"}">${esc(r)}</span>`).join(""):"No signals yet."}</p>
   <h3>Online presence</h3>${(s.company||s.title||s.location||s.bio||s.linkedIn)?`<dl class="kv"><dt>Title</dt><dd>${esc(s.title||"—")}</dd><dt>Company</dt><dd>${esc(s.company||"—")}</dd><dt>Location</dt><dd>${esc(s.location||"—")}</dd><dt>Bio</dt><dd>${esc(String(s.bio||"—").slice(0,300))}</dd></dl>`:`<p class="sub">FUB has no profile data for this lead.</p>`}
   <div class="acts">${links}</div>
-  <button class="btn" id="askC">Ask Claude: profile + opener + call prep</button><div id="askOut"></div>
+  <button class="btn" id="dPrep">Call prep: pull activity + save to FUB notes</button> <a class="btn sec" href="https://app.followupboss.com/2/people/view/${encodeURIComponent(l.id)}" target="_blank" rel="noopener">Open in FUB ↗</a><div id="prepOut"></div>
+  <button class="btn sec" id="askC" style="margin-top:8px">Ask Claude: profile + opener (extra)</button><div id="askOut"></div>
   <h3 style="margin-top:18px">Update in FUB</h3>
   <div class="acts"><button class="btn sec" id="wContacted">Mark contacted</button><input type="text" id="wTag" placeholder="Add tag, e.g. hot" style="flex:1;min-width:120px"><button class="btn sec" id="wTagBtn">Add tag</button></div><p class="sub">Marking contacted pauses any running action plan. Every change asks you to confirm first.</p>
   <h3 style="margin-top:18px">Remove this lead</h3>
   <div class="acts"><button class="btn sec" id="wHide">Hide from dashboard</button><button class="btn sec" id="wTrash" style="border-color:var(--hot);color:var(--hot)">Move to Trash in FUB</button></div><p class="sub">Hide only removes the lead from this page; nothing changes in FUB. Move to Trash changes the lead's stage in FUB, where it can be restored from the Trash stage.</p>`;
   $("#scrim").classList.add("open"); d.classList.add("open");
   $("#dClose").onclick=closeDrawer; d.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(b.dataset.copy));
-  $("#askC").onclick=()=>askClaude(l); $("#dCoach").onclick=()=>{S.coachLead=String(l.id);S.coachSel="call-preparation";closeDrawer();go("coach")};
+  $("#dPrep").onclick=()=>callPrep(l); $("#askC").onclick=()=>askClaude(l); $("#dCoach").onclick=()=>{S.coachLead=String(l.id);S.coachSel="call-preparation";closeDrawer();go("coach")};
   $("#wContacted").onclick=async()=>{ if(!await confirmBox("Mark contacted?",`Set <b>${esc(l.name)}</b> as contacted in Follow Up Boss. This pauses their action plans.`,"Mark contacted")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,contacted:true}); l.contacted=1; Object.assign(l,prep(l)); toast("Marked contacted"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
   $("#wHide").onclick=async()=>{ if(!await confirmBox("Hide this lead?",`Remove <b>${esc(l.name)}</b> from this dashboard. Nothing changes in Follow Up Boss${H.db&&hidOk?", and it stays hidden on your next visit":", and it comes back on reload (saving isn't available in this view)"}.`,"Hide")) return; HID.add(l.id); dropLead(l.id); saveHidden(); closeDrawer(); toast("Hidden from dashboard"); renderBody(); };
   $("#wTrash").onclick=async()=>{ if(!await confirmBox("Move to Trash in FUB?",`Set <b>${esc(l.name)}</b> to the <b>Trash</b> stage in Follow Up Boss. Action plans stop and the lead leaves your active lists. You can restore it by changing the stage back in FUB.`,"Move to Trash")) return;
@@ -463,10 +541,70 @@ function openLead(id){
   $("#wTagBtn").onclick=async()=>{ const t=$("#wTag").value.trim(); if(!t) return; if(!await confirmBox("Add tag?",`Add tag <b>${esc(t)}</b> to ${esc(l.name)}. Existing tags are kept.`,"Add tag")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,tags:[t],mergeTags:true}); l.tags=l.tags.concat(t); Object.assign(l,prep(l)); toast("Tag added"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
 }
 function closeDrawer(){ $("#drawer").classList.remove("open"); $("#scrim").classList.remove("open"); }
+const PREP_OBJ={hot:"Speak with them today: confirm what they want, qualify budget and timeline, and book a consultation or showings.",warm:"Re-open the conversation with something useful, find out what has changed, and move them to a consultation or viewings.",tryagain:"Get a live conversation. If you miss them, leave a short voicemail, send the text below, and book the next attempt before you hang up.",nurture:"Keep a light, useful touch. Only invest a full call if they respond.",fix:"Confirm the best way to reach them: check the phone and email on the record, try email or text, and correct the lead in FUB.",excluded:"This lead is set aside (do not contact or closed). Do not call or text."};
+const PREP_STRAT={hot:["Speed wins: call first, then text within 5 minutes if there is no answer.","Mention the exact thing they did (the ad they answered, the home they viewed) so the call feels personal.","Aim for a booked next step on this call, not a long chat."],warm:["Lead with value (a few matching listings or a market update), not a status check.","Ask what changed since you last spoke: timeline, budget, or area.","Offer a specific next step: a 20-minute consultation or viewings this week."],tryagain:["Vary the channel and the time of day from the last attempts.","Keep the voicemail under 20 seconds and give one clear reason to call back.","Stop after 6 attempts without a reply and move them to nurture."],nurture:["No hard sell. One useful message, then wait for a signal.","Add them to alerts or a drip so they stay warm without manual work."],fix:["Look for a second phone or email in FUB and the original inquiry.","If there is no way to reach them, tag and move on."],excluded:["Do not contact. Verify consent and tags in FUB."]};
+const PREP_GENERIC=/^(mahesh khatri - homes for you|hot|warm|spoken|follow up|try again|phone call by .*|wrong phone number|buyer|buyer hot|buyer warm|appointment)$/i;
+function dtFmt(d){ return new Date(d).toLocaleString("en-CA",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); }
+function buildPrep(r,det){
+  const first=String(r.name||"").trim().split(" ")[0]||"there", tags=r.tags, interest=tags.filter(t=>!PREP_GENERIC.test(t)).slice(0,3).join(", ");
+  const ageTxt=r.ageH<48?r.ageH+" hours":Math.round(r.ageH/24)+" days", events=(det&&det.events)||[], calls=(det&&det.calls)||[], props=[]; let ad="";
+  const money=n=>"$"+Number(n).toLocaleString("en-CA");
+  for(const e of events){ const fb=e.additional&&e.additional.facebook; if(fb&&fb.Ad&&!ad) ad=fb.Ad; const pr=e.property; if(pr&&(pr.street||pr.address)&&props.length<4) props.push(e.type+": "+(pr.street||pr.address)+(pr.city?", "+pr.city:"")+(pr.price?" ("+money(pr.price)+")":""));
+    const sr=e.propertySearch; if(sr&&props.length<4){ const bits=[sr.type,sr.neighborhood||sr.city,sr.minPrice?"from "+money(sr.minPrice):"",sr.maxPrice?"up to "+money(sr.maxPrice):"",sr.minBedrooms?sr.minBedrooms+"+ bed":""].filter(Boolean); if(bits.length) props.push("Search: "+bits.join(", ")); } }
+  const noted=calls.filter(c=>c.note).slice(0,2).map(c=>dtFmt(c.startedAt||c.created)+": "+String(c.note).slice(0,160));
+  const recent=props.find(x=>x.indexOf("Viewed")===0||x.indexOf("Saved")===0), recentAddr=recent?recent.split(": ")[1].split(" (")[0]:"", topic=interest||ad||"your search";
+  const T=PLAYBOOK[r.type]||PLAYBOOK.buyer, sc=T.script||{};
+  const opener=r.why.indexOf("Replied")===0?"Hi "+first+", this is [your name] from Team Sapphire. Thanks for getting back to me, I wanted to pick up where we left off.":recentAddr?"Hi "+first+", this is [your name] from Team Sapphire. I saw you were looking at "+recentAddr+" and wanted to see if I can help you find the right one.":"Hi "+first+", this is [your name] from Team Sapphire. You asked about "+topic+", so I wanted to ask what you are looking for and send you the best matches.";
+  const L=[]; const add=(...x)=>x.forEach(y=>L.push(y));
+  add("CALL PREP: "+r.name+" ("+TIERS[r.tier].toUpperCase()+" lead, score "+r.score+", "+TYPES[r.type].name+")","Prepared "+dtFmt(new Date()),"");
+  add("HEADLINE",r.name+" | "+(r.phone?fmtPhone(r.phone):"no phone on file")+" | "+(r.source||"unknown source")+" | stage "+(r.stage||"-")+" | lead age "+ageTxt,"Why now: "+r.why,"");
+  add("OBJECTIVE",PREP_OBJ[r.tier],"","WHAT WE KNOW");
+  if(interest) add("- Interest or campaign tags: "+interest);
+  if(ad) add("- Facebook ad or form: "+ad);
+  if(r.price) add("- Budget on file: "+money(r.price));
+  if(r.timeframe) add("- Timeframe: "+r.timeframe);
+  add("- Outreach so far: "+r.attempts+" calls, texts or emails sent. "+(r.everIn?"They have replied or called at least once.":"No reply from them yet."));
+  add("- Last call, text or email activity: "+(r.lastTouch?ago(r.lastTouch):"never"));
+  if(num(r.websiteVisits)||num(r.propertiesViewed)||num(r.propertiesSaved)) add("- On our site: "+num(r.websiteVisits)+" visits, "+num(r.propertiesViewed)+" homes viewed, "+num(r.propertiesSaved)+" saved");
+  props.forEach(x=>add("- "+x)); noted.forEach(x=>add("- Earlier call note, "+x));
+  if(r.nextTask) add("- Open task: "+(r.nextTaskName||"follow up")+", due "+dtFmt(r.nextTask));
+  if(r.background) add("- Background in FUB: "+r.background);
+  if(tags.length) add("- Tags: "+tags.join(", "));
+  add("","STRATEGY"); PREP_STRAT[r.tier].forEach(x=>add("- "+x)); add("");
+  if(r.type==="buyer"||r.type==="other"){
+    add("STEPS (about 5 to 7 minutes)",'1. Open: "'+opener+'"',"2. Confirm: still looking? Buying for yourself or as an investment? First home or moving up?","3. Timeline: when do you want to move? Any lease end or closing date pressure?","4. Budget: have you spoken to a lender? Down payment ready? If no pre-approval, offer a quick one with Sapphire Mortgages.","5. Home: area, freehold, condo or townhouse, must-haves (beds, parking, commute)?","6. Representation: are you already working with an agent or signed a buyer agreement? If yes, respect it and wish them well.","7. Value: offer 3 matching listings and set up alerts so they see new homes first.");
+  } else {
+    add("STEPS (about 5 to 7 minutes)",'1. Open: "'+(sc.open||opener)+'"'); (sc.discover||[]).forEach((q,i)=>add((i+2)+". Ask: "+q)); if(sc.bridge) add("Next step: "+sc.bridge);
+  }
+  add("Objections:"); (T.objections||[]).slice(0,3).forEach(o=>add("- "+o[0]+': "'+o[1]+'"'));
+  add("","CTA","Ask for one thing: a 20-minute consultation (phone or video) in the next 48 hours. Fallback: send a few options and book a callback time. Booking link: "+CALENDLY,"");
+  add("IF NO ANSWER",'- Voicemail: "'+(sc.vm||"Hi "+first+", [your name] from Team Sapphire about "+topic+". Call or text me back at [your number].")+'"','- Text: "Hi '+first+", it is [your name] from Team Sapphire. I tried calling about "+topic+'. What is a good time to chat? Reply STOP to opt out."',"");
+  add("AFTER THE CALL","- Log the outcome in FUB the same day.","- Reached: tag spoken, tag hot or warm, add a task for the consultation (Hot: within 24 hours, Warm: within 3 days), start property alerts.","- No answer: tag try again, next attempt tomorrow, then day 3, then day 7. After 6 attempts, move to nurture.","- Wrong number: tag Wrong phone number and try email or text.","- Compliance: no promises on prices or returns, confirm consent before texting, honour any do-not-contact request.");
+  return L.join("\n");
+}
+async function fetchDetails(id){
+  if(!S.mcp) return null;
+  const res=await S.mcp.callTool(SERVER,TOOL,{sync_response_to_workbench:false,tools:[{tool_slug:"FOLLOW_UP_BOSS_LIST_EVENTS",arguments:{personId:id,limit:15}},{tool_slug:"FOLLOW_UP_BOSS_LIST_CALLS",arguments:{personId:id,limit:5}},{tool_slug:"FOLLOW_UP_BOSS_GET_PERSON",arguments:{id:id}}]},{cache:false});
+  const rs=res&&res.payload&&res.payload.data&&res.payload.data.results; if(!Array.isArray(rs)) return null;
+  const pick=(i,k)=>{const r=rs[i]&&rs[i].response;return r&&r.successful&&r.data&&Array.isArray(r.data[k])?r.data[k]:[]};
+  const pr=rs[2]&&rs[2].response; return {events:pick(0,"events"),calls:pick(1,"calls"),person:pr&&pr.successful&&pr.data?(pr.data.person||pr.data):null};
+}
+async function callPrep(l){
+  const out=$("#prepOut"); if(!out) return; if(!S.mcp){ out.innerHTML='<div class="err">Connector access isn\'t available in this view.</div>'; return; }
+  out.innerHTML='<p><span class="spin" style="border-color:#0B254533;border-top-color:#0B2545"></span> Pulling recent activity from FUB…</p>';
+  let det=null; try{ det=await fetchDetails(l.id); }catch(e){}
+  const r=Object.assign({},l), pe=det&&det.person;
+  if(pe){ const ph=(pe.phones||[]).find(x=>x.isPrimary)||(pe.phones||[])[0]; if(ph&&ph.value&&!r.phone) r.phone=normPhone(ph.value); if(pe.price) r.price=pe.price; if(pe.timeframeStatus) r.timeframe=pe.timeframeStatus; if(pe.background) r.background=String(pe.background).slice(0,240); }
+  const text=buildPrep(r,det), key=text.split("\n").filter(x=>x.indexOf("Prepared ")!==0).join("\n");
+  const show=st=>{ const o=$("#prepOut"); if(o) o.innerHTML=`<p class="sub" style="color:${/Couldn/.test(st)?"var(--hot)":"var(--ok)"};font-weight:600">${esc(st)}</p><pre class="msg">${esc(text)}</pre><button class="btn sec sm" id="prCp">Copy sheet</button>`; const b=$("#prCp"); if(b) b.onclick=()=>copy(text); };
+  show("Writing the prep sheet to FUB notes…");
+  try{ const sv=await saveNoteOnce(l.id,"Call prep: "+TIERS[l.tier]+" lead ("+new Date().toISOString().slice(0,10)+")",text,key); PREPD[l.id]=1; show(sv?"✓ Call-prep note written to FUB (record only, nothing sent to the lead).":"Already in FUB: a prep note with the same content was saved earlier, so no new note was added."); }
+  catch(e){ show("Couldn't save to FUB: "+errMsg(e)+". The sheet below is still yours to copy."); }
+}
 const NOTEH={};
 function hashText(t){ let h=5381; const x=String(t).replace(/\s+/g," ").trim(); for(let i=0;i<x.length;i++) h=((h<<5)+h+x.charCodeAt(i))|0; return String(h)+":"+x.length; }
-async function saveNoteOnce(id,subject,text){
-  const h=hashText(text); let seen=NOTEH[id];
+async function saveNoteOnce(id,subject,text,keyText){
+  const h=hashText(keyText||text); let seen=NOTEH[id];
   if(!seen){ seen=NOTEH[id]=[]; if(H.db){ try{ const d=await H.db.doc("notes/"+id).get(); if(d.exists) seen.push(...(d.data().h||[])); }catch(e){} } }
   if(seen.includes(h)) return false;
   await fub("FOLLOW_UP_BOSS_CREATE_NOTE",{personId:id,subject,body:String(text).slice(0,9000)});
@@ -565,6 +703,10 @@ function bind(){
   const f=(id,key)=>{const e=$("#"+id); if(e) e.onchange=()=>{S.f[key]=e.value;renderBody()}}; f("ftype","type");f("fheat","heat");f("fstage","stage");f("fsource","source");
   const q=$("#fq"); if(q){ q.oninput=()=>{S.f.q=q.value;clearTimeout(bind.t);bind.t=setTimeout(()=>{renderBody();const n=$("#fq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)}; }
   const mo=$("#more"); if(mo) mo.onclick=()=>loadAll(true);
+  m.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{S.today.tier=b.dataset.tier;renderBody()});
+  m.querySelectorAll(".kpi[data-go]").forEach(k=>k.onclick=()=>{S.today.tier=k.dataset.go;renderBody()});
+  const tt=$("#ttype"); if(tt) tt.onchange=()=>{S.today.type=tt.value;renderBody()};
+  const tq=$("#tq"); if(tq) tq.oninput=()=>{S.today.q=tq.value;$("#tRows").innerHTML=todayRows();$("#tRows").querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>openLead(tr.dataset.id))};
   const fi=$("#impFile"); if(fi) fi.onchange=()=>{ const f0=fi.files[0]; if(!f0) return; const rd=new FileReader(); rd.onload=()=>{ $("#impText").value=String(rd.result); runParse(); }; rd.readAsText(f0); };
   const pa=$("#impParse"); if(pa) pa.onclick=runParse;
   const sm=$("#impSample"); if(sm) sm.onclick=()=>{ $("#impText").value="first name,last name,email,phone,source,tags\njane,DOE,Jane.Doe@Gmail.com,416 555 0142,Open House,Buyer;Condo\nJOHN,smith,john@@bad,905-555-0188,CoStar,Commercial\nAli,Khan,,(647) 555 0110,Facebook,Office for rent\njane,doe,jane.doe@gmail.com,4165550142,Open House,Buyer\nTest,Person,,,Website,"; runParse(); };
