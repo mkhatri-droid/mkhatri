@@ -175,6 +175,7 @@ async function loadSmart(){
   S.smart=out; S.smartAt=new Date();
 }
 const normN=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+const slUrl=x=>x&&x.id?`https://app.followupboss.com/2/people/list/${x.id}`:"https://app.followupboss.com/2/people";
 function smartSync(){ const fl=S.smart.map(x=>({x,n:normN(x.name)})); const used=new Set();
   const rec=SMART_RECS.map(r=>{ const n=normN(r[0]); const m=fl.find(f=>f.n&&(f.n===n||f.n.includes(n)||n.includes(f.n))); if(m) used.add(m.x.id); return {name:r[0],rule:r[1],match:m&&m.x}; });
   return {rec,extra:S.smart.filter(x=>!used.has(x.id))}; }
@@ -425,8 +426,8 @@ function vSetup(){
   return `<h2>Smart Lists: synced with FUB (${S.smart.length})</h2>
   <div class="note"><b>${have} of ${sy.rec.length}</b> recommended lists exist in your FUB${S.smartAt?" · synced "+S.smartAt.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}):""}. The page reads the list names, IDs and descriptions live from FUB. FUB's connector can't read a list's rules or members, or create or edit lists, so missing ones must be built in FUB (Smart Lists → New); press Sync after and they flip to ✓.</div>
   <div class="filters"><button class="btn sm" id="syncSmart">Sync Smart Lists from FUB</button></div>
-  <div class="wrap"><table><thead><tr><th>Recommended list</th><th>In FUB?</th><th>Rule to build</th></tr></thead><tbody>${sy.rec.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${r.match?`<span class="pill ok">✓ ${esc(r.match.name)}</span>`:`<span class="pill cold">Missing</span>`}</td><td>${r.match?"":esc(r.rule)}</td></tr>`).join("")}</tbody></table></div>
-  <h3 style="margin-top:14px">Other lists in your FUB (${sy.extra.length})</h3><div class="card">${sy.extra.length?sy.extra.map(x=>`<span class="chip" title="${esc(typeof x.description==="string"?x.description:"")}">${esc(x.name)}</span>`).join(""):'<span class="empty">None.</span>'}</div>
+  <div class="wrap"><table><thead><tr><th>Recommended list</th><th>In FUB?</th><th>Rule to build</th></tr></thead><tbody>${sy.rec.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td>${r.match?`<a href="${slUrl(r.match)}" target="_blank" rel="noopener" style="text-decoration:none"><span class="pill ok">✓ ${esc(r.match.name)} ↗</span></a>`:`<span class="pill cold">Missing</span>`}</td><td>${r.match?"":esc(r.rule)}</td></tr>`).join("")}</tbody></table></div>
+  <h3 style="margin-top:14px">Other lists in your FUB (${sy.extra.length})</h3><div class="card">${sy.extra.length?sy.extra.map(x=>`<a class="chip" href="${slUrl(x)}" target="_blank" rel="noopener" style="text-decoration:none" title="${esc(typeof x.description==="string"?x.description:"")}">${esc(x.name)} ↗</a>`).join(""):'<span class="empty">None.</span>'}</div>
   <h2>Action Plans (${S.plans.length})</h2><div class="wrap"><table><thead><tr><th>Plan</th><th>Steps</th><th>Running now</th><th>Stops when contacted</th></tr></thead><tbody>${planRows||'<tr><td colspan=4 class="empty">None loaded yet.</td></tr>'}</tbody></table></div>
   <h2>Tag standard</h2><div class="card"><p class="sub">One consistent set keeps scoring and smart lists reliable.</p>${TAG_STD.map(g=>`<div class="step"><b>${esc(g[0])}</b><div>${g[1].map(t=>`<span class="chip gold">${esc(t)}</span>`).join("")}</div></div>`).join("")}</div>`;
 }
