@@ -353,10 +353,41 @@ function vClean(){
   <div class="filters"><button class="btn" id="impParse">Clean & preview</button><button class="btn sec sm" id="impSample">Use sample</button></div></div><div id="impOut"></div>`;
   return h;
 }
+
+/* ---------- Commercial desk (from the Sapphire Commercial Intelligence & Conversion project) ---------- */
+const CO_RE=/\b(inc|ltd|corp|corporation|foods|holdings|group|limited|llc|enterprises|properties|capital|partners|realty|management|investments|company|co\.)\b|&/i;
+function commClass(l){
+  if(l.dnc) return "Excluded";
+  if(!(l.phone&&!l.phoneBad)) return "Additional research required";
+  if(CO_RE.test(l.name)) return "Contactable, needs decision-maker";
+  if(l.heat==="hot"||/\bhot\b|spoken/i.test(l.tags.join(" "))) return "Priority outreach";
+  return "Nurture";
+}
+const COMM_ORDER=["Priority outreach","Contactable, needs decision-maker","Nurture","Additional research required","Excluded"];
+function commercialDesk(){
+  const L=S.leads.filter(l=>["investor","rent","osale"].includes(l.type));
+  const by={};COMM_ORDER.forEach(c=>by[c]=[]);L.forEach(l=>by[commClass(l)].push(l));
+  const top=by["Priority outreach"].sort((a,b)=>b.score-a.score).slice(0,8);
+  return `<details open><summary>Commercial desk — live classes and compliance gate</summary><div>
+  <p class="sub">Structure taken from the Sapphire Commercial Intelligence &amp; Conversion project: five outreach classes, a compliance gate before any contact, and a weekly rotation. Classes here come from FUB data only (phone validity, DNC tags, company-style names, heat). Loan and owner research from CoStar is done in that project, not here.</p>
+  ${S.leads.length?`<div class="grid kpis">${COMM_ORDER.map(c=>`<div class="card kpi ${c==="Priority outreach"?"gold":""}"><b>${by[c].length}</b><span>${esc(c)}</span></div>`).join("")}</div>`:`<div class="empty">Load FUB leads to see live classes.</div>`}
+  ${top.length?`<h3 style="margin-top:12px">Priority outreach — call these first</h3>${leadRows(top,{action:true})}`:""}
+  <h3 style="margin-top:14px">Compliance gate (before any call, text or email)</h3><ol>
+  <li><b>CASL:</b> no commercial email or text without consent or a valid exemption. Every message identifies Sapphire and has an unsubscribe.</li>
+  <li><b>Do Not Call:</b> check the National DNCL and your internal list. Tags like Do not call, Stop all contact and Wrong phone number exclude the lead.</li>
+  <li><b>RECO:</b> do not approach an owner of a property that is listed with another brokerage.</li>
+  <li><b>FSRA:</b> mortgage conversations carry the required brokerage disclosures; never quote a rate or promise approval.</li>
+  <li><b>Privacy:</b> personal phones and emails stay in Follow Up Boss, not in shared pages.</li>
+  <li><b>Approval:</b> your approval before outreach batches, CRM changes or any financial proposal.</li></ol>
+  <h3>Daily rotation (25 researched prospects a day)</h3><div class="flow"><span>Mon · Refinancing</span><span>Tue · Leasing &amp; lease expiry</span><span>Wed · Off-market sales</span><span>Thu · Tenant-to-owner</span><span>Fri · Multifamily &amp; CMHC</span><span>Sat · Existing pipeline</span><span>Sun · Weekly review</span></div>
+  <h3>Roles</h3><ul><li>Mahesh: priority calls, consultations, proposals</li><li>Diksha: verify contacts, prepare import CSVs, run follow-ups</li><li>Ali: personalized reports and marketing material</li><li>Rakhee: comparables and transaction support</li></ul>
+  </div></details>`;
+}
 function vPlaybooks(){
   const T=PLAYBOOK[S.pb]; const msg=(m)=>`<pre class="msg">${esc(m)}</pre><button class="btn sec sm" data-copy="${esc(m)}">Copy</button>`;
   let h=`<h2>Playbooks by lead type</h2><div class="pb-tabs">${Object.entries(PLAYBOOK).map(([k,v])=>`<button data-pb="${k}" class="${S.pb===k?"on":""}">${esc(v.name)}</button>`).join("")}</div>
   <div class="note"><b>${esc(T.name)}.</b> ${esc(T.who)} <br><b>Goal:</b> ${esc(T.goal)}</div>`;
+  if(["investor","rent","osale"].includes(S.pb)) h+=commercialDesk();
   h+=`<details open><summary>1 · Stages & pipeline</summary><div><div class="flow">${T.stages.map((s,i)=>`<span>${esc(s)}</span>${i<T.stages.length-1?"<em>→</em>":""}`).join("")}</div><p class="sub">${esc(T.stageNote)}</p></div></details>`;
   h+=`<details open><summary>2 · Speed-to-lead & follow-up cadence</summary><div><div class="note">${esc(T.sla)}</div>${CADENCE.map(c=>`<div class="step"><b>${esc(c[0])}</b><div>${esc(c[1])}</div></div>`).join("")}<p class="sub"><b>${esc(T.name)} adjustment:</b> ${esc(T.cadenceTip)}</p></div></details>`;
   h+=`<details><summary>3 · Email & text drips (with timing)</summary><div>${T.drips.map(d=>`<div class="step"><b>${esc(d[0])}<br><span style="color:var(--mute);font-weight:400">${esc(d[1])}</span></b><div>${d[2]?`<b>Subject:</b> ${esc(d[2])}`:""}${msg(d[3])}</div></div>`).join("")}<p class="sub">Replace [brackets] with the lead's details. Send texts only with consent and always include an opt-out line on bulk campaigns.</p></div></details>`;
