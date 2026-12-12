@@ -1,0 +1,37 @@
+[
+  {
+    "name": "Sapphire Member",
+    "minPoints": 0,
+    "minMonths": 0,
+    "benefits": "Homeowner educational resources; Market updates; Home maintenance resources",
+    "status": "Illustrative"
+  },
+  {
+    "name": "Sapphire Silver",
+    "minPoints": 2000,
+    "minMonths": 3,
+    "benefits": "Everything in Member; Invitations to educational and community events",
+    "status": "Illustrative"
+  },
+  {
+    "name": "Sapphire Gold",
+    "minPoints": 3500,
+    "minMonths": 9,
+    "benefits": "Everything in Silver; Homeownership workshops; Access to approved rewards",
+    "status": "Illustrative"
+  },
+  {
+    "name": "Sapphire Platinum",
+    "minPoints": 5500,
+    "minMonths": 18,
+    "benefits": "Everything in Gold; Personalized property market information",
+    "status": "Illustrative"
+  },
+  {
+    "name": "Sapphire Diamond",
+    "minPoints": 8000,
+    "minMonths": 24,
+    "benefits": "Everything in Platinum; Priority invitations to client appreciation events",
+    "status": "Illustrative"
+  }
+]

@@ -1,0 +1,14 @@
+{
+  "pointsPerDollar": 100,
+  "expiryMonths": 24,
+  "requireNotice": true,
+  "rateChange": null,
+  "qualifying": {
+    "earn": true,
+    "redeem": true,
+    "reinstate": true,
+    "event": false,
+    "portal": false
+  },
+  "programName": "Sapphire Rewards"
+}

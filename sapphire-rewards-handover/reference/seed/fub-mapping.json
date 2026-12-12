@@ -1,0 +1,44 @@
+{
+  "_note": "Copied from the approved prototype's 'CRM Integration' screen. 'Existing' = set up in the Team Sapphire Family build (Dec 2026) and must be VERIFIED in the live Follow Up Boss account before connecting. 'Proposed' = new, to be created. Custom API names are illustrative: read real names from GET /v1/customFields before coding.",
+  "fields": [
+    { "rewards": "Member email / phone", "fub": "Person emails, phones", "direction": "FUB -> Rewards", "status": "Existing" },
+    { "rewards": "Follow Up Boss contact ID", "fub": "Person id", "direction": "FUB -> Rewards", "status": "Existing" },
+    { "rewards": "Assigned team member", "fub": "assignedTo", "direction": "FUB -> Rewards", "status": "Existing" },
+    { "rewards": "Birthday", "fub": "Custom field: Birthday", "direction": "FUB -> Rewards", "status": "Existing" },
+    { "rewards": "Home anniversary", "fub": "Custom field: Closing Anniversary", "direction": "FUB -> Rewards", "status": "Existing" },
+    { "rewards": "Renewal date and status", "fub": "Mortgage Renewal Date, Mortgage Renewal Status", "direction": "FUB -> Rewards", "status": "Existing" },
+    { "rewards": "Consent by channel", "fub": "Email Marketing Consent, SMS Consent, WhatsApp Consent", "direction": "Both, newest wins; Withdrawn always wins", "status": "Existing" },
+    { "rewards": "Preferred channel", "fub": "Preferred Communication Channel", "direction": "Both", "status": "Existing" },
+    { "rewards": "Client category", "fub": "Client Category", "direction": "FUB -> Rewards", "status": "Existing" },
+    { "rewards": "Referral attribution", "fub": "Referral Source, Referral Count", "direction": "Rewards -> FUB", "status": "Existing" },
+    { "rewards": "Member ID", "fub": "Rewards Member ID", "direction": "Rewards -> FUB", "status": "Proposed" },
+    { "rewards": "Tier", "fub": "Rewards Tier", "direction": "Rewards -> FUB", "status": "Proposed" },
+    { "rewards": "Balance snapshot", "fub": "Rewards Balance (read only in FUB)", "direction": "Rewards -> FUB, nightly", "status": "Proposed" }
+  ],
+  "tags": [
+    { "tag": "TSF - Family Member", "status": "Existing", "use": "Care program membership" },
+    { "tag": "TSF - Referral Made", "status": "Existing", "use": "Already starts the \"TSF - Referral Thank You\" automation" },
+    { "tag": "TSF - Referral Advocate", "status": "Existing", "use": "Repeat referrer" },
+    { "tag": "TSF - Stop All Contact", "status": "Existing", "use": "Must suppress all rewards outreach too" },
+    { "tag": "Sapphire Rewards Member", "status": "Proposed", "use": "Enrolled" },
+    { "tag": "Sapphire Rewards Gold", "status": "Proposed", "use": "Tier" },
+    { "tag": "Sapphire Rewards Platinum", "status": "Proposed", "use": "Tier" },
+    { "tag": "Sapphire Rewards Diamond", "status": "Proposed", "use": "Tier" },
+    { "tag": "Referral Received", "status": "Proposed", "use": "New referral" },
+    { "tag": "Referral Follow-Up", "status": "Proposed", "use": "Follow-up due" },
+    { "tag": "Rewards Redemption Pending", "status": "Proposed", "use": "Open request" },
+    { "tag": "Rewards Expiration Reminder", "status": "Proposed", "use": "Notice due" }
+  ],
+  "actionPlans": {
+    "reuse": ["Team Sapphire Family – 36 Month Client Care", "TSF - Referral Thank You", "TSF - Mortgage Renewal"],
+    "proposeNew": ["Rewards Redemption Follow-Up"]
+  },
+  "emailTemplatesToAdd": ["Rewards welcome", "Rewards balance statement", "Rewards expiry notice"],
+  "outboundEvents": [
+    { "event": "Member enrolled", "fubAction": "Add tag \"Sapphire Rewards Member\"" },
+    { "event": "Referral received", "fubAction": "Add tag \"Referral Received\" (on the REFERRER's person record)" },
+    { "event": "Redemption pending", "fubAction": "Add tag \"Rewards Redemption Pending\"" },
+    { "event": "Expiry notice", "fubAction": "Add tag \"Rewards Expiration Reminder\"" },
+    { "event": "Tier change (proposed)", "fubAction": "Add tier tag (Gold/Platinum/Diamond) and set Rewards Tier; MERGE tags, never replace" }
+  ]
+}
