@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Instagram Skills Cheat Sheet</title>
+<meta name="claude:search" content="A one-page cheat sheet for 13 Claude Instagram skills (ig-reel, ig-caption, ig-plan and others), grouped by when to use them: quarterly setup, weekly planning, making content, daily engagement. Includes a suggested order to start and a copy button for each command. Light cards on a warm background with a terracotta accent.">
+<style>
+  :root{--bg:#faf6f1;--card:#fff;--ink:#2b2420;--mute:#7a6d64;--acc:#c4553a;--line:#eadfd3}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:20px}
+  .wrap{max-width:920px;margin:0 auto}
+  h1{font-size:24px;margin:0 0 2px}
+  .sub{color:var(--mute);margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc);margin:0 0 2px}
+  .when{color:var(--mute);font-size:13px;margin:0 0 8px}
+  .row{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
+  .row:first-of-type{border-top:0}
+  button.cmd{font:600 13px ui-monospace,Menlo,monospace;background:#f4ebe2;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 7px;cursor:pointer;white-space:nowrap}
+  button.cmd:hover{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .row span{flex:1}
+  .last{border-color:var(--acc);border-width:2px}
+  .order{margin-top:14px}
+  .order ol{margin:6px 0 0;padding-left:20px}
+  .note{color:var(--mute);font-size:13px;margin-top:14px}
+  @media print{body{padding:0}.card{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Instagram Skills Cheat Sheet</h1>
+  <p class="sub">13 skills, four rhythms. Click a command to copy it.</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1 · Setup</h2><p class="when">Once a quarter</p>
+      <div class="row"><button class="cmd">/ig-profile</button><span>Score the profile out of 100 and rewrite name, bio, pins, highlights, link</span></div>
+      <div class="row"><button class="cmd">/ig-audit</button><span>Read your last 30 posts: what worked, why, what to stop. Send insights screenshots</span></div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Plan</h2><p class="when">Weekly, Sunday</p>
+      <div class="row"><button class="cmd">/ig-viral</button><span>Find what is working in your niche right now. Builds a swipe file</span></div>
+      <div class="row"><button class="cmd">/ig-plan</button><span>Pick the week's posts, formats, timing and who to engage with</span></div>
+    </div>
+
+    <div class="card">
+      <h2>3 · Make</h2><p class="when">Per post</p>
+      <div class="row"><button class="cmd">/ig-reel</button><span>Hooks, script, on-screen text, timed beats</span></div>
+      <div class="row"><button class="cmd">/ig-carousel</button><span>Cover, slide copy, 1080x1350 files</span></div>
+      <div class="row"><button class="cmd">/ig-caption</button><span>Caption, one ask, search terms, hashtags</span></div>
+      <div class="row"><button class="cmd">/ig-story</button><span>Daily Story sequence with stickers</span></div>
+      <div class="row"><button class="cmd">/ig-repurpose</button><span>One long asset into a week of reels and carousels</span></div>
+    </div>
+
+    <div class="card">
+      <h2>4 · Engage</h2><p class="when">Daily, about 10 minutes</p>
+      <div class="row"><button class="cmd">/ig-comment</button><span>Comments on other people's posts</span></div>
+      <div class="row"><button class="cmd">/ig-reply</button><span>Replies to comments on your posts</span></div>
+      <div class="row"><button class="cmd">/ig-dm</button><span>Follow-ups and outreach DMs</span></div>
+    </div>
+  </div>
+
+  <div class="card last order">
+    <h2>Always, last</h2>
+    <div class="row"><button class="cmd">/ig-human</button><span>Run on every caption, script, comment, reply and DM before it goes out</span></div>
+  </div>
+
+  <div class="card order">
+    <h2>Start here</h2>
+    <ol>
+      <li>Apply the <b>/ig-profile</b> rewrites.</li>
+      <li>Film the intro reel to pin.</li>
+      <li>Rerun <b>/ig-audit</b> with real insights.</li>
+      <li>Use <b>/ig-plan</b> for next week.</li>
+      <li>Settle into the weekly cycle. Lean on <b>/ig-repurpose</b> and <b>/ig-reel</b> with real footage of you and your team.</li>
+    </ol>
+  </div>
+
+  <p class="note">Skills come from Jakeschincariol/instagram-agent-skill. Install on your own machine with: npx skills add Jakeschincariol/instagram-agent-skill -g</p>
+</div>
+<script>
+  document.querySelectorAll('button.cmd').forEach(function(b){
+    b.addEventListener('click',function(){
+      var t=b.textContent, o=t;
+      try{navigator.clipboard.writeText(t).then(function(){b.textContent='copied';setTimeout(function(){b.textContent=o},900)},function(){})}catch(e){}
+    });
+  });
+</script>
+</body>
+</html>
