@@ -117,7 +117,7 @@ const TYPES = {
   osale:{name:"Office For Sale",short:"Office Sale"},
   other:{name:"Unsorted",short:"Unsorted"}
 };
-const S = {today:{tier:"hot",q:"",type:"all"},cur:null,coachSel:"pipeline-review",coachLead:"",coachText:"",leads:[], total:0, next:null, stages:[], smart:[], plans:[], loading:false, loadedAt:null, err:null, tab:"today", f:{type:"all",heat:"all",q:"",stage:"all",source:"all"}, pb:"buyer", imp:{rows:[],hdr:[],fn:""}, sel:new Set(), mcp:null, sample:null, dl:null};
+const S = {today:{tier:"new7",q:"",type:"all"},cur:null,coachSel:"pipeline-review",coachLead:"",coachText:"",leads:[], total:0, next:null, stages:[], smart:[], plans:[], loading:false, loadedAt:null, err:null, tab:"today", f:{type:"all",heat:"all",q:"",stage:"all",source:"all"}, pb:"buyer", imp:{rows:[],hdr:[],fn:""}, sel:new Set(), mcp:null, sample:null, dl:null};
 
 /* ---------- helpers ---------- */
 const $ = s=>document.querySelector(s);
@@ -213,7 +213,7 @@ async function loadAll(more){
     S.loadedAt=new Date();
   }catch(e){ S.err=errMsg(e); }
   S.loading=false; renderHeader(); renderBody();
-  if(!S.err) autoSnapshot();
+  if(!S.err){ autoSnapshot(); if(!more) loadAppts(); }
 }
 
 /* ---------- lead intelligence ---------- */
@@ -331,7 +331,39 @@ function todayRow(l,issue){
   return `<tr class="row t-${l.tier}${sel}" data-id="${l.id}"><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.stage||"")}</span></td><td>${esc(issue||l.why)}</td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td>${l.lastTouch?ago(l.lastTouch):"never"}</td><td><span class="pill ${l.heat}">${l.score}</span></td><td style="color:var(--ok);font-weight:600">${d?"✓ noted":""}</td></tr>`;
 }
 const TIER_HINT={hot:"Hot: replied or called in the last 72 hours, tagged hot, a new lead nobody has contacted yet, or actively viewing homes on your site. Highest score first.",warm:"Warm: tagged warm or spoken, replied in the last 14 days, viewed homes recently, or has a task this week. Highest score first.",tryagain:"Try again: tagged try again, tried with no answer, or never reached after 48 hours. Highest score first.",fix:"Fix contact: tagged wrong phone number. Check the record, try email or text, then correct it in FUB."};
-const XTABS={new7:"New leads, last 7 days",dropped:"Dropped balls",overdue:"Overdue follow-ups"};
+/* ---------- Appointments (meeting set / met / no show) ---------- */
+S.appt=null;
+async function loadAppts(){
+  try{
+    const now=Date.now(), start=new Date(now-45*864e5).toISOString(), end=new Date(now+90*864e5).toISOString(); let all=[];
+    for(let off=0;off<300;off+=100){ const d=await fub("FOLLOW_UP_BOSS_LIST_APPOINTMENTS",{start,end,limit:100,offset:off}); const a=(d&&(d.appointments||d.items))||[]; all=all.concat(a); if(a.length<100) break; }
+    S.appt={list:all.map(apptNorm).filter(Boolean)};
+  }catch(e){ S.appt={err:errMsg(e),list:[]}; }
+  renderBody();
+}
+function apptNorm(a){
+  const st=Date.parse(a.start||""); if(!st) return null;
+  const inv=(a.invitees||[]).find(i=>i&&(i.personId||i.person_id)&&!i.userId)||{}, pid=Number(inv.personId||inv.person_id||a.personId||0);
+  const oc=String((a.outcome&&(a.outcome.name||a.outcome))||a.outcomeName||"").trim();
+  return {id:a.id,pid,name:inv.name||a.personName||"",start:st,title:a.title||"Meeting",oc};
+}
+const MET_RX=/^(met|completed|complete|attended|showed|show|happened|held)\b|\bmet\b/i, NOSHOW_RX=/no.?show|did not (show|attend)|didn.?t (show|attend)|cancel|missed/i;
+function apptKind(a){ if(a.start>Date.now()) return "future"; if(NOSHOW_RX.test(a.oc)) return "noshow"; if(a.oc&&MET_RX.test(a.oc)) return "met"; return "unset"; }
+function apptRows(kind){
+  if(!S.appt) return null;
+  const T=S.today;
+  return S.appt.list.filter(a=>apptKind(a)===kind).sort((x,y)=>kind==="future"?x.start-y.start:y.start-x.start).map(a=>{ const l=S.byId&&S.byId.get(a.pid); return {a,l}; }).filter(r=>!r.l||T.type==="all"||r.l.type===T.type);
+}
+function apptRow(r){
+  const {a,l}=r, when=new Date(a.start).toLocaleString("en-CA",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+  const nm=l?l.name:(a.name||"Person #"+a.pid);
+  return `<tr class="row${l?"":" nolead"}" ${l?`data-id="${l.id}"`:""}><td><b>${esc(nm)}</b><br><span style="color:var(--mute)">${esc(l&&l.phone?fmtPhone(l.phone):l?l.stage||"":"not in the loaded leads")}</span></td><td>${esc(when+" · "+a.title+(a.oc?" · "+a.oc:""))}</td><td>${l?esc(TYPES[l.type].short):"—"}</td><td>${l?esc(l.source||"—"):"—"}</td><td>${l&&l.lastTouch?ago(l.lastTouch):"—"}</td><td>${l?`<span class="pill ${l.heat}">${l.score}</span>`:""}</td><td></td></tr>`;
+}
+const XTABS={new7:"New leads, last 7 days",dropped:"Dropped balls",overdue:"Overdue follow-ups"}, ATABS={future:"Meeting set",met:"Met",noshow:"No show"};
+const TABORDER=["new7","tryagain","warm","hot","future","met","noshow","dropped","overdue","fix"];
+const tabLabel=(t,c)=>t==="new7"||t==="dropped"||t==="overdue"?XTABS[t]:ATABS[t]||TIERS[t];
+const tabCount=(t,c)=>ATABS[t]?(S.appt?(apptRows(t)||[]).length:"…"):XTABS[t]?xList(t).rows.length:c(t);
+const AHINT={future:"Upcoming appointments from FUB, soonest first (next 90 days).",met:"Appointments from the last 45 days whose FUB outcome says the meeting happened.",noshow:"Appointments from the last 45 days whose FUB outcome says no show or cancelled."};
 const XHINT={new7:"Newest first. Imported leads are left out: anything whose FUB created-via, source or tags say import.",dropped:"New leads from the last 7 days with no contact after 24 hours, and hot leads older than 2 days with no call, text or email in 3 days.",overdue:"Leads whose next follow-up task in FUB is past due, oldest first."};
 function xList(k){
   const T=S.today, L=S.leads.filter(l=>l.tier!=="excluded"&&(T.type==="all"||l.type===T.type));
@@ -342,6 +374,7 @@ function xList(k){
 const PAGE=50;
 function todayRows(){
   const T=S.today, q=T.q.trim().toLowerCase();
+  if(ATABS[T.tier]){ const r=apptRows(T.tier); if(!r) return `<tr><td colspan="7" class="empty">Loading appointments…</td></tr>`; if(S.appt.err) return `<tr><td colspan="7" class="empty">Couldn't load appointments: ${esc(S.appt.err)}</td></tr>`; let rr=r; if(q) rr=r.filter(x=>((x.l?x.l.name:x.a.name)+" "+x.a.title).toLowerCase().includes(q)); T.total=rr.length; const pg=Math.max(1,Math.ceil(rr.length/PAGE)); T.page=Math.min(Math.max(0,T.page||0),pg-1); return rr.length?rr.slice(T.page*PAGE,T.page*PAGE+PAGE).map(apptRow).join(""):`<tr><td colspan="7" class="empty">Nothing here right now.</td></tr>`; }
   let all;
   if(XTABS[T.tier]){ all=xList(T.tier).rows; if(q) all=all.filter(([l])=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source).toLowerCase().includes(q)); }
   else { all=S.leads.filter(l=>l.tier===T.tier&&(T.type==="all"||l.type===T.type)); if(q) all=all.filter(l=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source+" "+l.why).toLowerCase().includes(q)); all.sort((a,b)=>b.score-a.score); all=all.map(l=>[l,null]); }
@@ -364,8 +397,8 @@ function vToday(){
   let h=`<div class="note"><b>${c("hot")}</b> hot leads to call now, <b>${stale.length}</b> new leads nobody has touched in 24 hours, <b>${c("warm")}</b> warm and <b>${c("tryagain")}</b> try-again leads queued.</div>
   <div class="grid kpis">${k(c("hot"),"Hot · call today","hot","hot")}${k(c("warm"),"Warm · call or text","gold","warm")}${k(c("tryagain"),"Try again · next attempt","","tryagain")}${k(new24,"New, last 24h","gold")}${k(stale.length,"No contact 24h+ (7d)","")}${k(c("fix"),"Fix contact","","fix")}</div>
   <div class="filters"><select id="ttype"><option value="all">All lead types</option>${Object.entries(TYPES).map(([k2,v])=>`<option value="${k2}" ${T.type===k2?"selected":""}>${v.name}</option>`).join("")}</select><input type="search" id="tq" placeholder="Search name, tag or source" value="${esc(T.q)}" style="min-width:220px"></div>
-  <div class="pb-tabs">${["hot","warm","tryagain","fix"].map(t=>`<button data-tier="${t}" class="${T.tier===t?"on":""}">${TIERS[t]} (${c(t)})</button>`).join("")}${Object.keys(XTABS).map(t=>`<button data-tier="${t}" class="${T.tier===t?"on":""}">${XTABS[t]} (${xList(t).rows.length})</button>`).join("")}</div>
-  <p class="sub" id="tHint">${esc(XTABS[T.tier]?XHINT[T.tier]+(T.tier==="new7"&&xList("new7").hid?" ("+xList("new7").hid+" imported hidden.)":""):TIER_HINT[T.tier])}</p>
+  <div class="pb-tabs">${TABORDER.map(t=>`<button data-tier="${t}" class="${T.tier===t?"on":""}">${tabLabel(t)} (${tabCount(t,c)})</button>`).join("")}</div>
+  <p class="sub" id="tHint">${esc(ATABS[T.tier]?AHINT[T.tier]+(T.tier!=="future"&&S.appt&&S.appt.list.some(a=>apptKind(a)==="unset")?" "+S.appt.list.filter(a=>apptKind(a)==="unset").length+" past appointments have no outcome set in FUB, so they are not counted here.":""):XTABS[T.tier]?XHINT[T.tier]+(T.tier==="new7"&&xList("new7").hid?" ("+xList("new7").hid+" imported hidden.)":""):TIER_HINT[T.tier])}</p>
   <div class="wrap"><table><thead><tr><th>Lead</th><th>Why it is here</th><th>Type</th><th>Source</th><th>Last touch</th><th>Score</th><th>Prep</th></tr></thead><tbody id="tRows">${todayRows()}</tbody></table></div><div class="acts" id="tPager" style="margin:8px 0">${pagerHTML()}</div>
   <p class="sub">Tap a lead to open it. <b>Call prep</b> there pulls its recent activity and saves a prep sheet to the lead's notes in FUB.</p>`;
   h+=`<h2>Speed-to-lead queue</h2><p class="sub">Created in the last 24 hours and nobody has touched them. Target: first call inside 5 minutes, text inside 10.</p>`;
