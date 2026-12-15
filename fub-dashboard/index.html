@@ -448,13 +448,14 @@ function idvHTML(l){
   const L=idLinks(l), v=S.idv[l.id]||{};
   const ids=[["Name",l.name],["Email",l.email||"none on file"],["Phone",l.phone?fmtPhone(l.phone):"none on file"]].map(a=>`<span class="chip">${a[0]}: ${esc(a[1])}</span>`).join("");
   const o=idOverall(l);
-  return `<p class="sub">A name alone can match the wrong person. Search with the email and phone as well, open the likely profile, paste its link, and tick each detail you can see on it. Two matching details beyond the name (email, phone, or company and place) count as verified.</p><p>${ids}</p><p><span class="pill ${o.c}" id="idOverall">${esc(o.t)}</span></p>
+  return `<p class="sub">A name alone can match the wrong person. Search with the email and phone as well, open the likely profile, paste its link, and tick each detail you can see on it. Two matching details beyond the name (email, phone, or company and place) count as verified.</p>${autoHTML(l)}<p>${ids}</p><p><span class="pill ${o.c}" id="idOverall">${esc(o.t)}</span></p>
   ${IDP.map(([k,nm])=>{const x=v[k]||{}, c=idConf(x); return `<div class="card" style="margin:8px 0;padding:10px"><b>${nm}</b> <span class="pill ${c.c}" data-idc="${k}">${esc(c.t)}</span><div class="acts" style="margin:6px 0">${L[k].map(([n,u])=>`<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" ")}</div>
   <input type="url" data-idu="${k}" placeholder="Paste the profile link (https://...)" value="${esc(x.url||"")}" style="width:100%;margin-bottom:6px">
   <label style="margin-right:10px"><input type="checkbox" data-idk="${k}:n" ${x.n?"checked":""}> Name</label><label style="margin-right:10px"><input type="checkbox" data-idk="${k}:e" ${x.e?"checked":""}> Email</label><label style="margin-right:10px"><input type="checkbox" data-idk="${k}:p" ${x.p?"checked":""}> Phone</label><label><input type="checkbox" data-idk="${k}:c" ${x.c?"checked":""}> Company or place</label></div>`}).join("")}
   <div class="acts"><button class="btn sec sm" id="idSave">Save verified profiles to FUB notes</button></div><div id="idOut"></div>`;
 }
 function bindIdv(l){
+  bindAuto(l);
   const d=$("#drawer"); const st=()=>(S.idv[l.id]=S.idv[l.id]||{});
   const refresh=()=>{ IDP.forEach(([k])=>{ const e=d.querySelector(`[data-idc="${k}"]`); if(e){ const c=idConf(st()[k]); e.className="pill "+c.c; e.textContent=c.t; } }); const o=idOverall(l), oe=$("#idOverall"); if(oe){ oe.className="pill "+o.c; oe.textContent=o.t; } };
   d.querySelectorAll("[data-idu]").forEach(i=>i.oninput=()=>{ (st()[i.dataset.idu]=st()[i.dataset.idu]||{}).url=i.value.trim(); refresh(); });
@@ -465,6 +466,42 @@ function bindIdv(l){
     const text="Verified online profiles for "+l.name+"\n"+rows.map(r=>"- "+r.nm+": "+r.x.url+"\n  "+r.c.t+" (matched: "+["n:name","e:email","p:phone","c:company or place"].filter(a=>r.x[a[0]]).map(a=>a.slice(2)).join(", ")+")").join("\n")+"\nOverall: "+idOverall(l).t+"\nChecked by hand from public pages.";
     if(!await confirmBox("Save to FUB notes?","Add the verified profile links below to <b>"+esc(l.name)+"</b> as a note. Nothing is sent to the lead.<pre class=\"msg\">"+esc(text)+"</pre>","Save note")) return;
     try{ const r=await saveNoteOnce(l.id,"Verified online profiles · "+new Date().toISOString().slice(0,10),text); out.innerHTML=`<p class="sub" style="color:var(--ok);font-weight:600">${r?"✓ Saved to FUB notes.":"Already saved: same content as an earlier note."}</p>`; }catch(e){ out.innerHTML=`<p class="sub" style="color:var(--hot)">Couldn't save: ${esc(errMsg(e))}</p>`; } };
+}
+
+/* ---------- Automatic profile lookup (strict: exact email + name, else "search manually") ---------- */
+S.auto={};
+const nrm=x=>String(x||"").toLowerCase().replace(/[^a-zÀ-ɏ ]/g," ").replace(/\s+/g," ").trim();
+function findPerson(o,d){ d=d||0; if(!o||typeof o!=="object"||d>6) return null; if(!Array.isArray(o)&&(o.linkedin_url||o.first_name||o.last_name)&&(o.id||o.name||o.linkedin_url)) return o; for(const k of Object.keys(o)){ const r=findPerson(o[k],d+1); if(r) return r; } return null; }
+function nameSame(a,p){ const A=nrm(a).split(" ").filter(Boolean); const f=nrm(p.first_name), la=nrm(p.last_name); if(!A.length||!f||!la) return false; return A[0]===f.split(" ")[0] && A[A.length-1]===la.split(" ").slice(-1)[0]; }
+async function autoLookup(l){
+  if(!l.email) return {ok:false,why:"No email on file. A name or phone alone cannot prove who someone is."};
+  const d=await fub("APOLLO_PEOPLE_ENRICHMENT",{email:l.email});
+  const p=findPerson(d);
+  if(!p) return {ok:false,why:"No record found for this exact email."};
+  if(!nameSame(l.name,p)) return {ok:false,why:"A profile exists for this email but its name ("+[p.first_name,p.last_name].filter(Boolean).join(" ")+") does not match the lead's name."};
+  const re=String(p.email||"").toLowerCase(), locked=!re||/not_unlocked|unavailable|\*\*\*/.test(re);
+  if(!locked&&re!==l.email.toLowerCase()) return {ok:false,why:"The profile's email differs from the lead's email."};
+  const li=/^https:\/\/([a-z]+\.)?linkedin\.com\/in\//i.test(p.linkedin_url||"")?p.linkedin_url:"";
+  if(!li) return {ok:false,why:"Matched the person but no LinkedIn profile link was returned."};
+  const org=(p.organization&&p.organization.name)||p.organization_name||"";
+  return {ok:true,url:li,name:[p.first_name,p.last_name].filter(Boolean).join(" "),title:p.title||"",org,place:[p.city,p.state,p.country].filter(Boolean).join(", "),proof:"exact email match"+(locked?" (Apollo matched on the email you sent)":"")+" and exact first and last name"};
+}
+function autoHTML(l){
+  const a=S.auto[l.id];
+  let h=`<div class="card" style="margin:8px 0;padding:10px;border-left:3px solid var(--gold)"><b>Find profile automatically</b><p class="sub" style="margin:4px 0 8px">Looks up the lead's <b>email</b> and shows a profile only if the name matches exactly. If it cannot be proven, it says <b>search manually</b>. It never guesses.</p><div class="acts"><button class="btn sm" id="autoGo">Find profile</button></div><div id="autoOut">`;
+  if(a) h+=a.ok?`<p style="margin:8px 0"><span class="pill ok">100% match</span> <a href="${esc(a.url)}" target="_blank" rel="noopener"><b>${esc(a.name)}</b> on LinkedIn ↗</a></p><p class="sub">${esc([a.title,a.org,a.place].filter(Boolean).join(" · "))}<br>Proof: ${esc(a.proof)}. Phone cannot be checked automatically.</p>`:`<p style="margin:8px 0"><span class="pill hot">Search manually</span></p><p class="sub">${esc(a.why)} Use the search links below and tick what you can confirm.</p>`;
+  return h+"</div></div>";
+}
+function bindAuto(l){
+  const b=$("#autoGo"); if(!b) return;
+  b.onclick=async()=>{
+    if(!l.email){ S.auto[l.id]={ok:false,why:"No email on file. A name or phone alone cannot prove who someone is."}; $("#autoOut").innerHTML=autoHTML(l).split('<div id="autoOut">')[1].replace(/<\/div><\/div>$/,""); return; }
+    if(!await confirmBox("Look up this person?","Sends <b>"+esc(l.email)+"</b> to Apollo through Composio and uses <b>one Apollo enrichment credit</b>. Nothing is written to FUB.","Look up")) return;
+    b.disabled=true; b.textContent="Looking up…";
+    try{ S.auto[l.id]=await autoLookup(l); }catch(e){ S.auto[l.id]={ok:false,why:"The lookup could not run ("+errMsg(e)+")."}; }
+    b.disabled=false; b.textContent="Find profile";
+    $("#autoOut").innerHTML=autoHTML(l).split('<div id="autoOut">')[1].replace(/<\/div><\/div>$/,"");
+  };
 }
 function socialLinks(l){
   const nm=encodeURIComponent(l.name), loc=encodeURIComponent("Toronto"), em=l.email?encodeURIComponent(l.email):"";
