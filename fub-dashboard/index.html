@@ -179,7 +179,7 @@ const slUrl=x=>x&&x.id?`https://app.followupboss.com/2/people/list/${x.id}`:"htt
 function smartSync(){ const fl=S.smart.map(x=>({x,n:normN(x.name)})); const used=new Set();
   const rec=SMART_RECS.map(r=>{ const n=normN(r[0]); const m=fl.find(f=>f.n&&(f.n===n||f.n.includes(n)||n.includes(f.n))); if(m) used.add(m.x.id); return {name:r[0],rule:r[1],match:m&&m.x}; });
   return {rec,extra:S.smart.filter(x=>!used.has(x.id))}; }
-const TAGSETS=[["hot,warm,spoken,follow up,Buyer Hot,Buyer Warm,appointment",200],["try again",120]];
+const TAGSETS=[["hot,warm,spoken,follow up,Buyer Hot,Buyer Warm,appointment",200],["try again",120],["Meeting set",100],["Met",100],["No show",100]];
 async function peoplePage(extra,offset){
   let lim=S.lim||25;
   for(;;){ try{ const d=await fub("FOLLOW_UP_BOSS_LIST_PEOPLE",Object.assign({limit:lim,fields:FIELDS,offset},extra)); return {d,lim}; }
@@ -349,12 +349,14 @@ function apptNorm(a){
 }
 const MET_RX=/^(met|completed|complete|attended|showed|show|happened|held)\b|\bmet\b/i, NOSHOW_RX=/no.?show|did not (show|attend)|didn.?t (show|attend)|cancel|missed/i;
 function apptKind(a){ if(a.start>Date.now()) return "future"; if(NOSHOW_RX.test(a.oc)) return "noshow"; if(a.oc&&MET_RX.test(a.oc)) return "met"; return "unset"; }
+const TAGK={future:/^meeting[ _-]?set$/i,met:/^met$/i,noshow:/^no[ _-]?show$/i};
 function apptRows(kind){
-  if(!S.appt) return null;
-  const T=S.today;
-  return S.appt.list.filter(a=>apptKind(a)===kind).sort((x,y)=>kind==="future"?x.start-y.start:y.start-x.start).map(a=>{ const l=S.byId&&S.byId.get(a.pid); return {a,l}; }).filter(r=>!r.l||T.type==="all"||r.l.type===T.type);
+  const T=S.today, tagged=S.leads.filter(l=>l.tier!=="excluded"&&(T.type==="all"||l.type===T.type)&&(l.tags||[]).some(t=>TAGK[kind].test(String(t).trim()))).sort((x,y)=>new Date(y.lastTouch||y.created)-new Date(x.lastTouch||x.created)).map(l=>({a:null,l}));
+  const have=new Set(tagged.map(r=>r.l.id)); if(!S.appt) return tagged;
+  return tagged.concat(S.appt.list.filter(a=>apptKind(a)===kind).sort((x,y)=>kind==="future"?x.start-y.start:y.start-x.start).map(a=>{ const l=S.byId&&S.byId.get(a.pid); return {a,l}; }).filter(r=>!(r.l&&have.has(r.l.id))&&(!r.l||T.type==="all"||r.l.type===T.type)));
 }
 function apptRow(r){
+  if(!r.a) return todayRow(r.l,"Tagged in FUB");
   const {a,l}=r, when=new Date(a.start).toLocaleString("en-CA",{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   const nm=l?l.name:(a.name||"Person #"+a.pid);
   return `<tr class="row${l?"":" nolead"}" ${l?`data-id="${l.id}"`:""}><td><b>${esc(nm)}</b><br><span style="color:var(--mute)">${esc(l&&l.phone?fmtPhone(l.phone):l?l.stage||"":"not in the loaded leads")}</span></td><td>${esc(when+" · "+a.title+(a.oc?" · "+a.oc:""))}</td><td>${l?esc(TYPES[l.type].short):"—"}</td><td>${l?esc(l.source||"—"):"—"}</td><td>${l&&l.lastTouch?ago(l.lastTouch):"—"}</td><td>${l?`<span class="pill ${l.heat}">${l.score}</span>`:""}</td><td></td></tr>`;
@@ -362,8 +364,8 @@ function apptRow(r){
 const XTABS={new7:"New leads, last 7 days",dropped:"Dropped balls",overdue:"Overdue follow-ups"}, ATABS={future:"Meeting set",met:"Met",noshow:"No show"};
 const TABORDER=["new7","tryagain","warm","hot","future","met","noshow","dropped","overdue","fix"];
 const tabLabel=(t,c)=>t==="new7"||t==="dropped"||t==="overdue"?XTABS[t]:ATABS[t]||TIERS[t];
-const tabCount=(t,c)=>ATABS[t]?(S.appt?(apptRows(t)||[]).length:"…"):XTABS[t]?xList(t).rows.length:c(t);
-const AHINT={future:"Upcoming appointments from FUB, soonest first (next 90 days).",met:"Appointments from the last 45 days whose FUB outcome says the meeting happened.",noshow:"Appointments from the last 45 days whose FUB outcome says no show or cancelled."};
+const tabCount=(t,c)=>ATABS[t]?(apptRows(t)||[]).length:XTABS[t]?xList(t).rows.length:c(t);
+const AHINT={future:"Leads tagged Meeting set in FUB, plus upcoming FUB appointments (next 90 days).",met:"Leads tagged Met in FUB, plus past appointments whose FUB outcome says the meeting happened.",noshow:"Leads tagged No show in FUB, plus past appointments whose FUB outcome says no show or cancelled."};
 const XHINT={new7:"Newest first. Imported leads are left out: anything whose FUB created-via, source or tags say import.",dropped:"New leads from the last 7 days with no contact after 24 hours, and hot leads older than 2 days with no call, text or email in 3 days.",overdue:"Leads whose next follow-up task in FUB is past due, oldest first."};
 function xList(k){
   const T=S.today, L=S.leads.filter(l=>l.tier!=="excluded"&&(T.type==="all"||l.type===T.type));
@@ -374,7 +376,7 @@ function xList(k){
 const PAGE=50;
 function todayRows(){
   const T=S.today, q=T.q.trim().toLowerCase();
-  if(ATABS[T.tier]){ const r=apptRows(T.tier); if(!r) return `<tr><td colspan="7" class="empty">Loading appointments…</td></tr>`; if(S.appt.err) return `<tr><td colspan="7" class="empty">Couldn't load appointments: ${esc(S.appt.err)}</td></tr>`; let rr=r; if(q) rr=r.filter(x=>((x.l?x.l.name:x.a.name)+" "+x.a.title).toLowerCase().includes(q)); T.total=rr.length; const pg=Math.max(1,Math.ceil(rr.length/PAGE)); T.page=Math.min(Math.max(0,T.page||0),pg-1); return rr.length?rr.slice(T.page*PAGE,T.page*PAGE+PAGE).map(apptRow).join(""):`<tr><td colspan="7" class="empty">Nothing here right now.</td></tr>`; }
+  if(ATABS[T.tier]){ const r=apptRows(T.tier); let rr=r; if(q) rr=r.filter(x=>((x.l?x.l.name:x.a.name)+" "+(x.a?x.a.title:"")).toLowerCase().includes(q)); T.total=rr.length; const pg=Math.max(1,Math.ceil(rr.length/PAGE)); T.page=Math.min(Math.max(0,T.page||0),pg-1); return rr.length?rr.slice(T.page*PAGE,T.page*PAGE+PAGE).map(apptRow).join(""):`<tr><td colspan="7" class="empty">Nothing here right now.</td></tr>`; }
   let all;
   if(XTABS[T.tier]){ all=xList(T.tier).rows; if(q) all=all.filter(([l])=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source).toLowerCase().includes(q)); }
   else { all=S.leads.filter(l=>l.tier===T.tier&&(T.type==="all"||l.type===T.type)); if(q) all=all.filter(l=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source+" "+l.why).toLowerCase().includes(q)); all.sort((a,b)=>b.score-a.score); all=all.map(l=>[l,null]); }
