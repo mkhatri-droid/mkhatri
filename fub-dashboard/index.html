@@ -417,6 +417,55 @@ function vPipeline(){
   h+=`<h2>Top tags in loaded leads</h2><div class="card">`+(()=>{const m={};L.forEach(l=>l.tags.forEach(t=>m[t]=(m[t]||0)+1));return Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,24).map(([t,n])=>`<span class="chip ${NEG.test(t.toLowerCase())?"red":""}">${esc(t)} · ${n}</span>`).join("")})()+`</div>`;
   return h;
 }
+const IDP=[["li","LinkedIn"],["fb","Facebook"],["ig","Instagram"],["web","Other website"]];
+S.idv={};
+const G=q=>"https://www.google.com/search?q="+encodeURIComponent(q);
+function idLinks(l){
+  const sc=l.social||{}, nm=l.name, em=l.email, ph=l.phone, loc=sc.location||"", co=sc.company||"";
+  const pv=ph?['"'+ph.slice(0,3)+"-"+ph.slice(3,6)+"-"+ph.slice(6)+'"','"('+ph.slice(0,3)+") "+ph.slice(3,6)+"-"+ph.slice(6)+'"','"'+ph+'"'].join(" OR "):"";
+  const handle=em?em.split("@")[0]:"", gen=/^(info|admin|office|contact|sales|support|hello|mail)$/i.test(handle)||handle.length<4;
+  const L={li:[],fb:[],ig:[],web:[]};
+  L.li.push(["Name + place",G('site:linkedin.com/in "'+nm+'" '+(co||loc||"Ontario"))]);
+  if(em) L.li.push(["Email",G('site:linkedin.com "'+em+'"')]);
+  if(co) L.li.push(["Name + company",G('site:linkedin.com/in "'+nm+'" "'+co+'"')]);
+  if(/^https:\/\//.test(sc.linkedIn||"")) L.li.unshift(["From FUB",sc.linkedIn]);
+  L.fb.push(["Name + place",G('site:facebook.com "'+nm+'" '+(loc||"Ontario"))]);
+  if(em) L.fb.push(["Email (Facebook search)","https://www.facebook.com/search/people/?q="+encodeURIComponent(em)]);
+  if(ph) L.fb.push(["Phone (Facebook search)","https://www.facebook.com/search/people/?q="+encodeURIComponent(ph)]);
+  if(/^https:\/\//.test(sc.facebook||"")) L.fb.unshift(["From FUB",sc.facebook]);
+  L.ig.push(["Name",G('site:instagram.com "'+nm+'"')]);
+  if(em&&!gen) L.ig.push(["Email handle (a guess)","https://www.instagram.com/"+encodeURIComponent(handle)+"/"]);
+  if(em) L.ig.push(["Email",G('site:instagram.com "'+em+'"')]);
+  L.web.push(["Name + email",em?G('"'+nm+'" "'+em+'"'):G('"'+nm+'" Ontario')]);
+  if(em) L.web.push(["Email alone",G('"'+em+'"')]);
+  if(ph) { L.web.push(["Phone alone",G(pv)]); L.web.push(["Name + phone",G('"'+nm+'" ('+pv+")")]); }
+  if(co) L.web.push(["Name + company",G('"'+nm+'" "'+co+'"')]);
+  return L;
+}
+function idConf(x){ if(!x||!/^https:\/\//.test(x.url||"")) return {n:-1,t:"No profile saved",c:"cold"}; const n=["e","p","c"].filter(k=>x[k]).length; return n>=2?{n,t:"Verified: "+n+" identifiers beyond the name",c:"ok"}:n===1?{n,t:"Probable: 1 identifier beyond the name",c:"warm"}:{n,t:"Name only: not verified",c:"hot"}; }
+function idOverall(l){ const v=S.idv[l.id]||{}, ok=IDP.filter(([k])=>idConf(v[k]).n>=1).length, strong=IDP.filter(([k])=>idConf(v[k]).n>=2).length; return strong>=1&&ok>=2?{t:"Cross-verified on "+ok+" platforms",c:"ok"}:strong>=1?{t:"Verified on 1 platform; check a second",c:"warm"}:ok?{t:"Probable only; find a second identifier",c:"warm"}:{t:"Not verified yet",c:"cold"}; }
+function idvHTML(l){
+  const L=idLinks(l), v=S.idv[l.id]||{};
+  const ids=[["Name",l.name],["Email",l.email||"none on file"],["Phone",l.phone?fmtPhone(l.phone):"none on file"]].map(a=>`<span class="chip">${a[0]}: ${esc(a[1])}</span>`).join("");
+  const o=idOverall(l);
+  return `<p class="sub">A name alone can match the wrong person. Search with the email and phone as well, open the likely profile, paste its link, and tick each detail you can see on it. Two matching details beyond the name (email, phone, or company and place) count as verified.</p><p>${ids}</p><p><span class="pill ${o.c}" id="idOverall">${esc(o.t)}</span></p>
+  ${IDP.map(([k,nm])=>{const x=v[k]||{}, c=idConf(x); return `<div class="card" style="margin:8px 0;padding:10px"><b>${nm}</b> <span class="pill ${c.c}" data-idc="${k}">${esc(c.t)}</span><div class="acts" style="margin:6px 0">${L[k].map(([n,u])=>`<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" ")}</div>
+  <input type="url" data-idu="${k}" placeholder="Paste the profile link (https://...)" value="${esc(x.url||"")}" style="width:100%;margin-bottom:6px">
+  <label style="margin-right:10px"><input type="checkbox" data-idk="${k}:n" ${x.n?"checked":""}> Name</label><label style="margin-right:10px"><input type="checkbox" data-idk="${k}:e" ${x.e?"checked":""}> Email</label><label style="margin-right:10px"><input type="checkbox" data-idk="${k}:p" ${x.p?"checked":""}> Phone</label><label><input type="checkbox" data-idk="${k}:c" ${x.c?"checked":""}> Company or place</label></div>`}).join("")}
+  <div class="acts"><button class="btn sec sm" id="idSave">Save verified profiles to FUB notes</button></div><div id="idOut"></div>`;
+}
+function bindIdv(l){
+  const d=$("#drawer"); const st=()=>(S.idv[l.id]=S.idv[l.id]||{});
+  const refresh=()=>{ IDP.forEach(([k])=>{ const e=d.querySelector(`[data-idc="${k}"]`); if(e){ const c=idConf(st()[k]); e.className="pill "+c.c; e.textContent=c.t; } }); const o=idOverall(l), oe=$("#idOverall"); if(oe){ oe.className="pill "+o.c; oe.textContent=o.t; } };
+  d.querySelectorAll("[data-idu]").forEach(i=>i.oninput=()=>{ (st()[i.dataset.idu]=st()[i.dataset.idu]||{}).url=i.value.trim(); refresh(); });
+  d.querySelectorAll("[data-idk]").forEach(c=>c.onchange=()=>{ const [k,f]=c.dataset.idk.split(":"); (st()[k]=st()[k]||{})[f]=c.checked; refresh(); });
+  const sv=$("#idSave"); if(sv) sv.onclick=async()=>{
+    const v=st(), rows=IDP.map(([k,nm])=>({nm,x:v[k],c:idConf(v[k])})).filter(r=>r.c.n>=1); const out=$("#idOut");
+    if(!rows.length){ out.innerHTML='<p class="sub">Nothing to save yet: paste a profile link and tick at least one detail beyond the name.</p>'; return; }
+    const text="Verified online profiles for "+l.name+"\n"+rows.map(r=>"- "+r.nm+": "+r.x.url+"\n  "+r.c.t+" (matched: "+["n:name","e:email","p:phone","c:company or place"].filter(a=>r.x[a[0]]).map(a=>a.slice(2)).join(", ")+")").join("\n")+"\nOverall: "+idOverall(l).t+"\nChecked by hand from public pages.";
+    if(!await confirmBox("Save to FUB notes?","Add the verified profile links below to <b>"+esc(l.name)+"</b> as a note. Nothing is sent to the lead.<pre class=\"msg\">"+esc(text)+"</pre>","Save note")) return;
+    try{ const r=await saveNoteOnce(l.id,"Verified online profiles · "+new Date().toISOString().slice(0,10),text); out.innerHTML=`<p class="sub" style="color:var(--ok);font-weight:600">${r?"✓ Saved to FUB notes.":"Already saved: same content as an earlier note."}</p>`; }catch(e){ out.innerHTML=`<p class="sub" style="color:var(--hot)">Couldn't save: ${esc(errMsg(e))}</p>`; } };
+}
 function socialLinks(l){
   const nm=encodeURIComponent(l.name), loc=encodeURIComponent("Toronto"), em=l.email?encodeURIComponent(l.email):"";
   const L=[["LinkedIn search",`https://www.google.com/search?q=${encodeURIComponent('site:linkedin.com/in "'+l.name+'"')}`],["Facebook",`https://www.google.com/search?q=${encodeURIComponent('site:facebook.com "'+l.name+'"')}`],["Instagram",`https://www.google.com/search?q=${encodeURIComponent('site:instagram.com "'+l.name+'"')}`],["Google",`https://www.google.com/search?q=${encodeURIComponent('"'+l.name+'" Ontario')}`]];
@@ -515,7 +564,6 @@ function vSetup(){
 /* ---------- drawer ---------- */
 function openLead(id){
   const l=S.leads.find(x=>x.id==id); if(!l) return; S.cur=l.id; const d=$("#drawer"); const s=l.social||{};
-  const links=socialLinks(l).map(([n,u])=>`<a class="btn sec sm" href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a>`).join(" ");
   d.innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px"><div><h2 style="margin:0">${esc(l.name)}</h2><span class="pill ${l.heat}">${esc(TIERS[l.tier].toUpperCase())} · ${l.score}</span> <span class="chip">${esc(TYPES[l.type].name)}</span></div><button class="btn sec sm" id="dClose">Close</button></div>
   <div class="note"><b>Next move:</b> ${esc(nextAction(l))}</div>
   <div class="acts">${l.phone?`<a class="btn" href="tel:+1${l.phone}">Call ${esc(fmtPhone(l.phone))}</a><button class="btn sec" data-copy="${esc(fmtPhone(l.phone))}">Copy number</button>`:""}${l.email?`<button class="btn sec" data-copy="${esc(l.email)}">Copy email</button>`:""}<a class="btn sec" href="https://app.followupboss.com/2/people/view/${l.id}" target="_blank" rel="noopener">Open in FUB</a></div>
@@ -523,8 +571,8 @@ function openLead(id){
   ${l.lastCommunication&&l.lastCommunication.content?`<h3>Last message (${esc(l.lastCommunication.direction||"")}, ${ago(l.lastCommunication.date)})</h3><pre class="msg">${esc(String(l.lastCommunication.content).slice(0,500))}</pre>`:""}
   ${gaugeHTML(l)}<div class="acts"><button class="btn sec sm" id="dCoach">Coach this lead (call prep, debrief, objections)</button></div><h3>Why this score</h3><p>${l.reasons.length?l.reasons.map(r=>`<span class="chip ${r[0]==="-"?"red":"gold"}">${esc(r)}</span>`).join(""):"No signals yet."}</p>
   <h3>Online presence</h3>${(s.company||s.title||s.location||s.bio||s.linkedIn)?`<dl class="kv"><dt>Title</dt><dd>${esc(s.title||"—")}</dd><dt>Company</dt><dd>${esc(s.company||"—")}</dd><dt>Location</dt><dd>${esc(s.location||"—")}</dd><dt>Bio</dt><dd>${esc(String(s.bio||"—").slice(0,300))}</dd></dl>`:`<p class="sub">FUB has no profile data for this lead.</p>`}
-  <div class="acts">${links}</div>
-  <button class="btn" id="dPrep">Call prep: pull activity + save to FUB notes</button> <a class="btn sec" href="https://app.followupboss.com/2/people/view/${encodeURIComponent(l.id)}" target="_blank" rel="noopener">Open in FUB ↗</a><div id="prepOut"></div>
+  ${idvHTML(l)}
+  <button class="btn" id="dPrep" style="margin-top:10px">Call prep: pull activity + save to FUB notes</button> <a class="btn sec" href="https://app.followupboss.com/2/people/view/${encodeURIComponent(l.id)}" target="_blank" rel="noopener">Open in FUB ↗</a><div id="prepOut"></div>
   <button class="btn sec" id="askC" style="margin-top:8px">Ask Claude: profile + opener (extra)</button><div id="askOut"></div>
   <h3 style="margin-top:18px">Update in FUB</h3>
   <div class="acts"><button class="btn sec" id="wContacted">Mark contacted</button><input type="text" id="wTag" placeholder="Add tag, e.g. hot" style="flex:1;min-width:120px"><button class="btn sec" id="wTagBtn">Add tag</button></div><p class="sub">Marking contacted pauses any running action plan. Every change asks you to confirm first.</p>
@@ -532,7 +580,7 @@ function openLead(id){
   <div class="acts"><button class="btn sec" id="wHide">Hide from dashboard</button><button class="btn sec" id="wTrash" style="border-color:var(--hot);color:var(--hot)">Move to Trash in FUB</button></div><p class="sub">Hide only removes the lead from this page; nothing changes in FUB. Move to Trash changes the lead's stage in FUB, where it can be restored from the Trash stage.</p>`;
   $("#scrim").classList.add("open"); d.classList.add("open");
   $("#dClose").onclick=closeDrawer; d.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>copy(b.dataset.copy));
-  $("#dPrep").onclick=()=>callPrep(l); $("#askC").onclick=()=>askClaude(l); $("#dCoach").onclick=()=>{S.coachLead=String(l.id);S.coachSel="call-preparation";closeDrawer();go("coach")};
+  bindIdv(l); $("#dPrep").onclick=()=>callPrep(l); $("#askC").onclick=()=>askClaude(l); $("#dCoach").onclick=()=>{S.coachLead=String(l.id);S.coachSel="call-preparation";closeDrawer();go("coach")};
   $("#wContacted").onclick=async()=>{ if(!await confirmBox("Mark contacted?",`Set <b>${esc(l.name)}</b> as contacted in Follow Up Boss. This pauses their action plans.`,"Mark contacted")) return; try{ await fub("FOLLOW_UP_BOSS_UPDATE_PERSON",{id:l.id,contacted:true}); l.contacted=1; Object.assign(l,prep(l)); toast("Marked contacted"); openLead(l.id); renderBody(); }catch(e){ toast("Failed: "+errMsg(e)); } };
   $("#wHide").onclick=async()=>{ if(!await confirmBox("Hide this lead?",`Remove <b>${esc(l.name)}</b> from this dashboard. Nothing changes in Follow Up Boss${H.db&&hidOk?", and it stays hidden on your next visit":", and it comes back on reload (saving isn't available in this view)"}.`,"Hide")) return; HID.add(l.id); dropLead(l.id); saveHidden(); closeDrawer(); toast("Hidden from dashboard"); renderBody(); };
   $("#wTrash").onclick=async()=>{ if(!await confirmBox("Move to Trash in FUB?",`Set <b>${esc(l.name)}</b> to the <b>Trash</b> stage in Follow Up Boss. Action plans stop and the lead leaves your active lists. You can restore it by changing the stage back in FUB.`,"Move to Trash")) return;
