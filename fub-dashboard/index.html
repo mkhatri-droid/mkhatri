@@ -339,13 +339,18 @@ function xList(k){
   if(k==="dropped"){ const st=L.filter(untouched24), id=L.filter(hotIdle); return {rows:st.map(l=>[l,"New, no contact after 24h"]).concat(id.filter(l=>!st.includes(l)).map(l=>[l,"Hot, quiet 3+ days"])).sort((a,b)=>b[0].score-a[0].score)}; }
   return {rows:L.filter(l=>l.nextTask&&new Date(l.nextTask)<new Date()).sort((a,b)=>new Date(a.nextTask)-new Date(b.nextTask)).map(l=>[l,"Follow-up due "+ago(l.nextTask)])};
 }
+const PAGE=15;
 function todayRows(){
   const T=S.today, q=T.q.trim().toLowerCase();
-  if(XTABS[T.tier]){ let r=xList(T.tier).rows; if(q) r=r.filter(([l])=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source).toLowerCase().includes(q)); return r.length?r.slice(0,150).map(([l,i])=>todayRow(l,i)).join(""):`<tr><td colspan="7" class="empty">Nothing here right now.</td></tr>`; }
-  let rows=S.leads.filter(l=>l.tier===T.tier&&(T.type==="all"||l.type===T.type));
-  if(q) rows=rows.filter(l=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source+" "+l.why).toLowerCase().includes(q));
-  rows.sort((a,b)=>b.score-a.score);
-  return rows.length?rows.slice(0,120).map(l=>todayRow(l)).join(""):`<tr><td colspan="7" class="empty">No leads here right now.</td></tr>`;
+  let all;
+  if(XTABS[T.tier]){ all=xList(T.tier).rows; if(q) all=all.filter(([l])=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source).toLowerCase().includes(q)); }
+  else { all=S.leads.filter(l=>l.tier===T.tier&&(T.type==="all"||l.type===T.type)); if(q) all=all.filter(l=>(l.name+" "+l.phone+" "+l.tags.join(" ")+" "+l.source+" "+l.why).toLowerCase().includes(q)); all.sort((a,b)=>b.score-a.score); all=all.map(l=>[l,null]); }
+  T.total=all.length; const pages=Math.max(1,Math.ceil(all.length/PAGE)); T.page=Math.min(Math.max(0,T.page||0),pages-1);
+  return all.length?all.slice(T.page*PAGE,T.page*PAGE+PAGE).map(([l,i])=>todayRow(l,i)).join(""):`<tr><td colspan="7" class="empty">Nothing here right now.</td></tr>`;
+}
+function pagerHTML(){
+  const T=S.today, n=T.total||0, pages=Math.max(1,Math.ceil(n/PAGE)); if(n<=PAGE) return n?`<span class="sub">Showing all ${n}</span>`:"";
+  return `<button class="btn sec sm" id="tPrev" ${T.page<=0?"disabled":""}>← Previous</button> <span class="sub" style="margin:0 10px">Leads ${T.page*PAGE+1}–${Math.min(n,T.page*PAGE+PAGE)} of ${n} · page ${T.page+1} of ${pages}</span> <button class="btn sec sm" id="tNext" ${T.page>=pages-1?"disabled":""}>Next →</button>`;
 }
 function vToday(){
   const T=S.today, L=S.leads.filter(l=>l.tier!=="excluded"&&(T.type==="all"||l.type===T.type)), c=t=>L.filter(l=>l.tier===t).length;
@@ -361,7 +366,7 @@ function vToday(){
   <div class="filters"><select id="ttype"><option value="all">All lead types</option>${Object.entries(TYPES).map(([k2,v])=>`<option value="${k2}" ${T.type===k2?"selected":""}>${v.name}</option>`).join("")}</select><input type="search" id="tq" placeholder="Search name, tag or source" value="${esc(T.q)}" style="min-width:220px"></div>
   <div class="pb-tabs">${["hot","warm","tryagain","fix"].map(t=>`<button data-tier="${t}" class="${T.tier===t?"on":""}">${TIERS[t]} (${c(t)})</button>`).join("")}${Object.keys(XTABS).map(t=>`<button data-tier="${t}" class="${T.tier===t?"on":""}">${XTABS[t]} (${xList(t).rows.length})</button>`).join("")}</div>
   <p class="sub" id="tHint">${esc(XTABS[T.tier]?XHINT[T.tier]+(T.tier==="new7"&&xList("new7").hid?" ("+xList("new7").hid+" imported hidden.)":""):TIER_HINT[T.tier])}</p>
-  <div class="wrap"><table><thead><tr><th>Lead</th><th>Why it is here</th><th>Type</th><th>Source</th><th>Last touch</th><th>Score</th><th>Prep</th></tr></thead><tbody id="tRows">${todayRows()}</tbody></table></div>
+  <div class="wrap"><table><thead><tr><th>Lead</th><th>Why it is here</th><th>Type</th><th>Source</th><th>Last touch</th><th>Score</th><th>Prep</th></tr></thead><tbody id="tRows">${todayRows()}</tbody></table></div><div class="acts" id="tPager" style="margin:8px 0">${pagerHTML()}</div>
   <p class="sub">Tap a lead to open it. <b>Call prep</b> there pulls its recent activity and saves a prep sheet to the lead's notes in FUB.</p>`;
   h+=`<h2>Speed-to-lead queue</h2><p class="sub">Created in the last 24 hours and nobody has touched them. Target: first call inside 5 minutes, text inside 10.</p>`;
   h+=fresh.length?`<div class="wrap"><table><thead><tr><th>Age</th><th>Lead</th><th>Type</th><th>Source</th><th>Do this</th></tr></thead><tbody>`+fresh.slice(0,15).map(l=>{const m=ageMin(l.created);const cl=m<5?"hot":m<60?"warm":"ok";return `<tr class="row" data-id="${l.id}"><td><span class="pill ${cl}">${ago(l.created).replace(" ago","")}</span></td><td><b>${esc(l.name)}</b><br><span style="color:var(--mute)">${esc(l.phone?fmtPhone(l.phone):l.email||"no contact info")}</span></td><td>${esc(TYPES[l.type].short)}</td><td>${esc(l.source||"—")}</td><td>${esc(nextAction(l))}</td></tr>`}).join("")+`</tbody></table></div>`:`<div class="card empty">Nothing waiting. Every new lead from the last 24 hours has been touched.</div>`;
@@ -711,10 +716,11 @@ function bind(){
   const f=(id,key)=>{const e=$("#"+id); if(e) e.onchange=()=>{S.f[key]=e.value;renderBody()}}; f("ftype","type");f("fheat","heat");f("fstage","stage");f("fsource","source");
   const q=$("#fq"); if(q){ q.oninput=()=>{S.f.q=q.value;clearTimeout(bind.t);bind.t=setTimeout(()=>{renderBody();const n=$("#fq");if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},250)}; }
   const mo=$("#more"); if(mo) mo.onclick=()=>loadAll(true);
-  m.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{S.today.tier=b.dataset.tier;renderBody()});
-  m.querySelectorAll(".kpi[data-go]").forEach(k=>k.onclick=()=>{S.today.tier=k.dataset.go;renderBody()});
-  const tt=$("#ttype"); if(tt) tt.onchange=()=>{S.today.type=tt.value;renderBody()};
-  const tq=$("#tq"); if(tq) tq.oninput=()=>{S.today.q=tq.value;$("#tRows").innerHTML=todayRows();$("#tRows").querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>openLead(tr.dataset.id))};
+  m.querySelectorAll("[data-tier]").forEach(b=>b.onclick=()=>{S.today.tier=b.dataset.tier;S.today.page=0;renderBody()});
+  m.querySelectorAll(".kpi[data-go]").forEach(k=>k.onclick=()=>{S.today.tier=k.dataset.go;S.today.page=0;renderBody()});
+  const tt=$("#ttype"); if(tt) tt.onchange=()=>{S.today.type=tt.value;S.today.page=0;renderBody()};
+  const tDraw=()=>{ $("#tRows").innerHTML=todayRows(); $("#tPager").innerHTML=pagerHTML(); $("#tRows").querySelectorAll("tr.row").forEach(tr=>tr.onclick=()=>openLead(tr.dataset.id)); const pv=$("#tPrev"),nx=$("#tNext"); if(pv) pv.onclick=()=>{S.today.page--;tDraw()}; if(nx) nx.onclick=()=>{S.today.page++;tDraw()}; };
+  const tq=$("#tq"); if(tq){ tq.oninput=()=>{S.today.q=tq.value;S.today.page=0;tDraw()}; const pv=$("#tPrev"),nx=$("#tNext"); if(pv) pv.onclick=()=>{S.today.page--;tDraw()}; if(nx) nx.onclick=()=>{S.today.page++;tDraw()}; }
   const fi=$("#impFile"); if(fi) fi.onchange=()=>{ const f0=fi.files[0]; if(!f0) return; const rd=new FileReader(); rd.onload=()=>{ $("#impText").value=String(rd.result); runParse(); }; rd.readAsText(f0); };
   const pa=$("#impParse"); if(pa) pa.onclick=runParse;
   const sm=$("#impSample"); if(sm) sm.onclick=()=>{ $("#impText").value="first name,last name,email,phone,source,tags\njane,DOE,Jane.Doe@Gmail.com,416 555 0142,Open House,Buyer;Condo\nJOHN,smith,john@@bad,905-555-0188,CoStar,Commercial\nAli,Khan,,(647) 555 0110,Facebook,Office for rent\njane,doe,jane.doe@gmail.com,4165550142,Open House,Buyer\nTest,Person,,,Website,"; runParse(); };
