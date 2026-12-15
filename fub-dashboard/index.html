@@ -339,7 +339,7 @@ function xList(k){
   if(k==="dropped"){ const st=L.filter(untouched24), id=L.filter(hotIdle); return {rows:st.map(l=>[l,"New, no contact after 24h"]).concat(id.filter(l=>!st.includes(l)).map(l=>[l,"Hot, quiet 3+ days"])).sort((a,b)=>b[0].score-a[0].score)}; }
   return {rows:L.filter(l=>l.nextTask&&new Date(l.nextTask)<new Date()).sort((a,b)=>new Date(a.nextTask)-new Date(b.nextTask)).map(l=>[l,"Follow-up due "+ago(l.nextTask)])};
 }
-const PAGE=15;
+const PAGE=50;
 function todayRows(){
   const T=S.today, q=T.q.trim().toLowerCase();
   let all;
